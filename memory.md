@@ -56,3 +56,8 @@ What: Installed on the lead's machine: Notte CLI 0.0.96 (~/.local/bin), smolvm 1
 Files: `AGENTS.md` (new "Tool setup" section), `research.md` R3b.
 Needs: Each person must log in themselves: `notte login`, `traceroot login`, Photon sign-up and key, then `/mcp` sign-in for notte, traceroot. OpenAI, Photon, Primitive credits must be redeemed on BuilderBase.
 Gotchas: TraceRoot has LangGraph, Notte and smol machines integrations, so the tracing risk is smaller. Python SDKs (notte-sdk, smolmachines, traceroot, langgraph, openai) are not installed yet; they go in `pyproject.toml` (T002, shyam-1905). System Python is 3.9, the project needs 3.12 (use `uv`).
+
+### 2026-12-13 | shyam-1905 | T002 (partial) | DONE
+What: Created `pyproject.toml` (Python >=3.12, managed by uv) with `smolmachines` (import `from smol import Machine`) and `photonhq-api==0.6.0` (import `from photon_api import Photon`). Both import cleanly. Added `.gitignore` (`.venv/`, `.env`, `__pycache__/`).
+Files: `pyproject.toml`, `uv.lock`, `.gitignore`.
+Gotchas: Use `uv sync` then `uv run ...`; do not pip install into system Python 3.9. `smolvm` on PyPI is a different project, use `smolmachines`. Still to add under T002: fastapi, uvicorn, pytest, langgraph, langgraph-checkpoint-postgres, langchain-openai, openai, supabase, psycopg, notte-sdk, traceroot, `.env.example`.
