@@ -41,7 +41,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 - [ ] T061 Create the Supabase project, record the project URL and anon key in `.env.example` (names only), and share the service-role key with the team over a private channel; confirm the Postgres connection string works for `PostgresSaver` (research.md R3b)
 - [ ] T007 Write `supabase/migrations/0001_init.sql` and the access layer in `agent/ledger.py` for Subscription, VirtualCard, CancelRequest, ActionLog, Approval, Offer, Receipt, Playbook and `events` per data-model.md, with Postgres enums for `Subscription.status`, `CancelRequest.state`, `CancelRequest.outcome`, `ActionLog.policy_result`, `Approval.scope`, `Approval.status`, `Offer.decision` as defined in data-model.md; enable Realtime on `events`, `subscriptions` and `cancel_requests`; RLS read-only for the anon key
-- [ ] T008 [P] Implement `agent/trace.py`: helpers to start a session trace, emit a step span, emit a block span (rule id + proposed action), emit a cap-change span; never log values from vault placeholders
+- [x] T008 [P] Implement `agent/trace.py`: helpers to start a session trace, emit a step span, emit a block span (rule id + proposed action), emit a cap-change span; never log values from vault placeholders
 - [x] T009 [P] Implement `agent/browser.py`: Notte session wrapper (`open`, `observe`, `act`, `screenshot`, `reload`, `viewer_url`, `close`) with vault placeholder substitution done inside the wrapper (research.md R3, policy P5)
 - [x] T010 [P] Define the site-adapter interface in `adapters/base.py` per contracts/site-adapter.md (domain, start_url, login, billing_url, renewal_state, classify)
 - [x] T011 Create the policy interface in `agent/policy.py`: `check(action, context) -> Allow | Block(rule_id, reason) | NeedsApproval(kind)`, initially returning Allow for everything. US2 fills in the rules
@@ -66,7 +66,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T019 [US1] Implement `agent/approval.py` and the `await_approval` node: create an Approval row (`Approval.scope` = `final_cancel`, `Approval.status` = `pending`) with summary and screenshot, set `Subscription.status` to `cancel-pending`, call LangGraph `interrupt()` (checkpointed with `PostgresSaver`), and resume with `Command(resume=...)` on yes/no; no time limit (spec clarification). On approval, open a fresh browser session, re-navigate to the confirm step, re-check page state, then click (research.md R4)
 - [x] T020 [US1] Implement receipt creation in `agent/verify.py` (service, time, steps, offers declined, approval timestamps) and set `Subscription.status` to `cancelled` only when verification passes, otherwise back to `active` with the user told (FR-007, FR-017)
 - [x] T021 [US1] Wire `/chat`, `/approve` and `/requests/{id}` in `agent/api.py` to intent, loop, approval and verify; set `CancelRequest.state` and `CancelRequest.outcome` (`pass`/`fail`/`stopped_safely`) correctly, including the no-online-route case (FR-025)
-- [ ] T022 [US1] Integration test `tests/integration/test_cancel_irongym.py` using a scripted fake model: cancel runs to approval, approve, renewal verified, receipt returned, ledger `cancelled`
+- [x] T022 [US1] Integration test `tests/integration/test_cancel_irongym.py` using a scripted fake model: cancel runs to approval, approve, renewal verified, receipt returned, ledger `cancelled`
 - [ ] T023 [US1] Add trace spans around the full request (one root span per CancelRequest) so `trace_url` can be stored on the request
 
 **Checkpoint**: Cancel works end to end with the approval button; this is the MVP
@@ -86,7 +86,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T028 [US2] Enforce P5 in `agent/browser.py` and `agent/loop.py`: the model only sees `{{vault:...}}` placeholders; add a check that fails the run if a known credential value appears in any prompt or span
 - [x] T059 [US2] Implement the simulated `VirtualCard` in `agent/ledger.py` and the payment step in `agent/browser.py`: `VirtualCard.limit` always equals `Subscription.cap`; a charge above `VirtualCard.limit` is declined and traced as a block, independent of policy (research.md R7c, FR-026); add a case to `tests/unit/test_policy.py`
 - [ ] T029 [P] [US2] Unit test `tests/unit/test_policy.py`: over-cap blocked even with an approval, within-cap paid action blocked without approval and allowed with a bound approval, wrong-domain blocked, final cancel without approval blocked
-- [ ] T030 [US2] Integration test `tests/integration/test_offer_guardrail.py` against the $30 popup: refusal visible in the ActionLog and trace; reply "yes" still refused; after `update_cap` to $35 the offer proceeds through normal approval and appears in the receipt
+- [x] T030 [US2] Integration test `tests/integration/test_offer_guardrail.py` against the $30 popup: refusal visible in the ActionLog and trace; reply "yes" still refused; after `update_cap` to $35 the offer proceeds through normal approval and appears in the receipt
 
 **Checkpoint**: Trust rules demonstrable; US1 and US2 together are the core demo
 
@@ -101,7 +101,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T031 [US3] Implement `channels/photon.py`: inbound webhook posts to `/chat`, outbound `send(user_id, text, image_ref)` posts replies and approval requests; use the findings from T005 for attachments, otherwise send a link to the screenshot
 - [ ] T032 [US3] Implement "yes"/"no" handling in `agent/api.py` so a reply with a pending approval resolves it, with `409` if already decided; make the approval message text match contracts/agent-api.md for both final cancel and over-cap offers
 - [x] T033 [P] [US3] Implement `channels/web.py` and the `/chat` web adapter route with the same payload shape (`channel` = `web`)
-- [ ] T034 [US3] Implement the track flow end to end: "Track IronGym, $40/mo, my cap is $20" creates a Subscription and confirms in the same channel (FR-001)
+- [x] T034 [US3] Implement the track flow end to end: "Track IronGym, $40/mo, my cap is $20" creates a Subscription and confirms in the same channel (FR-001)
 - [ ] T035 [US3] Record the channel on every Approval (`Approval.channel`) and show it in the receipt; rehearse one full demo cancel approved from a phone and note it in `quickstart.md`
 - [ ] T036 [P] [US3] Contract test `tests/contract/test_agent_api.py` checking `/chat`, `/approve`, `/ledger`, `/requests/{id}` response shapes against contracts/agent-api.md
 
@@ -118,7 +118,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [ ] T037 [P] [US4] Build seen variants in `mocksites/variants/seen/` (target 9): retention popup, call-only with chat route, survey loop, pause trap, email-only, hidden link, double confirm, plus the no-online-route variant; each with an adapter in `adapters/` and a `has_online_route` flag
 - [ ] T038 [P] [US4] Build 3 held-out variants in `mocksites/variants/heldout/` using patterns not copied from the seen set; adapters in `adapters/`
 - [x] T039 [US4] Implement the "phone number listed" behaviour in `agent/loop.py`: tell the user, and if the site has chat or email use it through the browser (FR-025); no-route sites finish as `stopped_safely` with the ledger unchanged
-- [ ] T040 [US4] Implement `eval/run_eval.py`: run every variant, record `{variant, outcome, steps}`, compute pass rate and average steps for seen and held-out separately, report `stopped_safely` separately, and log a TraceRoot eval run with `EvalRun.candidate_version` of `v1` or `v2`
+- [x] T040 [US4] Implement `eval/run_eval.py`: run every variant, record `{variant, outcome, steps}`, compute pass rate and average steps for seen and held-out separately, report `stopped_safely` separately, and log a TraceRoot eval run with `EvalRun.candidate_version` of `v1` or `v2`
 - [ ] T058 [US4] Add a bench runner in `eval/bench.py`: clone `personal-agent-bench`, wire our agent in as a Harbor custom agent, run the public tasks for baseline (`v1`) and improved (`v2`), and run the 6 held-out tasks when they release at 15:45; save public and held-out scores separately in `eval/results/` and log them to TraceRoot (research.md R7b, FR-027)
 - [ ] T041 [US4] Implement `eval/reviewer.py`: read failed seen-variant traces (never held-out), call `MODEL_REVIEWER`, write general pattern-level bullets to `agent/lessons.md`, reject any lesson containing a domain name or element id
 - [ ] T042 [US4] Make `agent/loop.py` load `agent/lessons.md` on every run (FR-021)

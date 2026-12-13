@@ -108,3 +108,19 @@ def test_cap_change_only_on_explicit_command(tmp_path):
     assert chat(client, "Set my IronGym cap to $35").status_code == 200
     assert store.rows("subscriptions")[0]["cap"] == 35
     assert store.rows("events")[0]["payload"]["action"] == "update_cap"
+
+
+def test_track_then_status_through_chat(tmp_path):
+    client, store, h = client_for(tmp_path)
+    real_insert = store.insert
+    store.insert = lambda table, row: real_insert(table, {"id": f"id{len(store.tables.get(table, []))}", **row})  # DB assigns ids
+    r = chat(client, "Track NetBox, $15/mo, my cap is $15", user="newuser")
+    assert r.status_code == 200 and "Tracking NetBox" in r.json()["reply"]
+    assert set(r.json()) == {"reply", "request_id", "pending_approval"}
+    row = [s for s in store.tables["subscriptions"] if s["user_ref"] == "newuser"][0]
+    assert (row["service"], row["monthly_price"], row["cap"], row["status"]) == ("NetBox", 15.0, 15.0, "active")
+    assert [s["service"] for s in client.get("/ledger").json() if s["service"] == "NetBox"] == ["NetBox"]
+    # missing fields: asks, creates nothing
+    n = len(store.tables["subscriptions"])
+    assert "spending cap" in chat(client, "Track Foo, $9/mo", user="newuser").json()["reply"]
+    assert len(store.tables["subscriptions"]) == n

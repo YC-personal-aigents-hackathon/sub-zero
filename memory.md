@@ -153,16 +153,38 @@ Files: agent/api.py, agent/loop.py, agent/config.py, tests/contract/test_api.py,
 Interface: Existing teammate signatures are unchanged. create_app(Service(store, dependency_factory, checkpointer)) injects runtime boundaries; loop.build(checkpointer, dependencies=Dependencies(...)) takes a trusted resolve(observation, proposal)->policy.Action and restore(browser, start_url, proposal) callback. prepare_approval(request_id, summary, action) is an injected loop callback. Supply PostgresSaver in production and include vault credential values in CredentialGuard; process API keys are guarded by default. Store bridge uses existing ledger.client(); events write the schema's type column.
 Gotchas: Browser, adapter and verifier implementations were still stubs at this base. Default /chat cancellation returns 503 until a runtime dependency factory and durable checkpointer are supplied; no production adapter is invented. Track creation remains with T034. Production/runtime and sponsor-network testing were not performed. 42 tests pass with TRACEROOT_ENABLED=false, including all 21 existing tests; new tests use fake storage/browser and scripted models.
 
+### 2026-12-13 | cliu78 | T008 | DONE
+What: Implemented TraceRoot request scopes and distinct step, block and cap-change spans. Tested real SDK spans offline, including two declines from VirtualCard. All 151 tests passed against cc21479 with PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run --frozen --inexact python -B -m pytest -q -p no:cacheprovider tests.
+Files: agent/trace.py, tests/unit/test_trace.py, AGENTS.md, specs/001-cancel-subscription-agent/tasks.md, memory.md.
+Interface: Use with trace.request(request_id) as trace_id for a request scope, or start_request(request_id) within an existing root. Pass the action kind to block(rule_id, action) and the confirmed cap values to cap_change(old_cap, new_cap). Existing step/block callers remain compatible.
+Gotchas: TraceRoot export intentionally drops model text and arbitrary metadata. Keep eval exports in a separate process. T023 still owns the outer request wiring and trace URL persistence. No hosted traces were sent during the tests.
+
 ### 2026-12-13 | shyam-1905 | PR #8 fix (T012 T018 T021 T028 T039) | DONE
 What: Rebased onto main (after #6 policy, #7 approval, #4). The loop and `/approve` now pass the full policy context: `cap`, `site_domain`, `current_url` (browser URL, falls back to start_url), `request_id` and ledger-backed `approved_rows` (offer approvals carry the offer price as `amount`). Removed the duplicate NeedsApproval gating from `check_policy`. Tests run the real `policy.check`; added a real-policy test (in-domain allow, over-cap Block P1 even with an approved row). 146 tests pass.
 Files: `agent/loop.py`, `agent/api.py`, `tests/integration/test_loop.py`.
 Gotchas: `Dependencies.approved_rows(request_id)` must return approved Approval rows only; never build them from model output.
+
+### 2026-12-13 | rcvgonzales | T034 | DONE
+What: "Track IronGym, $40/mo, my cap is $20" now creates a Subscription through `/chat`. `agent/track.py` validates, asks for missing price or cap, refuses duplicates per user, and fills `site_domain` (hostname of `MOCKSITE_URL`) and `adapter` (slugged service name). One hook added in `agent/api.py` (`parsed.name == "track"`), which is shyam-1905's file: small change, please skim. The parser also accepts "Track X" alone and "a $20 cap".
+Files: `agent/track.py`, `agent/intent.py`, `agent/api.py` (3 lines), `tests/unit/test_track.py`, `tests/unit/test_intent.py`, `tests/contract/test_api.py`.
+Gotchas: `site_domain` must match the real mock site host (policy P4); sumanthvelagala, confirm `MOCKSITE_URL` is what the browser opens. The virtual card comes from the DB trigger on `subscriptions.cap`.
 
 ### 2026-12-13 | rcvgonzales | T035 | CHANGED
 What: `channels/router.py` gives the agent one `send(user_id, text, image_ref) -> bool` that routes `web-...` ids to `channels.web` and everything else to `channels.photon`; failures are logged without content and return False.
 Files: `channels/router.py`, `tests/unit/test_router.py`.
 Interface: shyam-1905: pass `channels.router.send` as the `send` service for `approval.py` / the loop. Review notes on merged #8: (1) no production `dependency_factory` exists yet, so `/chat` cancel raises in a real run (only tests build deps); (2) `services.send(..., None)` never sends the approval screenshot link, so the approval message has no screenshot (PRD wants summary plus screenshot); (3) `send` return value is ignored, so a failed delivery leaves the approval silently unseen.
 Needs: T035 rehearsal (full demo cancel approved from a phone) waits on a real dependency factory (browser, ledger, send).
+
+### 2026-12-13 | rcvgonzales | T022, T030 | DONE
+What: Two story tests through the real API with a scripted fake page and model. T022 `tests/integration/test_cancel_irongym.py`: track in chat, cancel, approval asked, "yes" in chat, renewal verified off, receipt, ledger `cancelled`, approval recorded with its channel, fresh session on resume. T030 `tests/integration/test_offer_guardrail.py`: $30 offer at a $20 cap is blocked (P1, in ActionLog and events, nothing clicked), "yes" cannot override, "Set my IronGym cap to $35" is logged, then the same offer goes through approval and the final cancel passes.
+Files: `tests/integration/test_cancel_irongym.py`, `tests/integration/test_offer_guardrail.py`, `tasks.md`.
+Gotchas: A tracked subscription's `site_domain` comes from `MOCKSITE_URL`; the real run must open a URL with that same host or policy P4 blocks the cancel. Fake browsers in tests must not report "renewal off" after any click (an offer keeps the subscription), or the loop looks like it finished early.
+
+### 2026-12-13 | cliu78 | T040 | DONE
+What: Added a versioned cancellation evaluation runner. All 183 tests passed on 5c1285b plus this change. Exercised both version labels and checked discovery against the IronGym SITES definition on the mock-sites branch.
+Files: eval/run_eval.py, eval/loop_cases.py, eval/README.md, eval/results/.gitignore, tests/unit/test_run_eval.py, tests/unit/test_loop_cases.py, AGENTS.md, tasks.md, memory.md.
+Interface: python -m eval.run_eval --version v1 or --version v2. Each eval/results/<version>/<id>/ has results.json, traceroot.json and seen-failures.json. Only the last file should feed T041. Use --source team for the mock-site definitions or --source fixtures for the offline controls. Inject a real executor with evaluate(..., execute=driver) when available.
+Gotchas: The default uses the actual team graph with a scripted browser and model. Each version got 3/5 seen passes and 2/3 reserved passes, with 2 and 1 safe stops respectively. This is a consistency check. T043 improvement and T058 sponsor scores remain separate work.
 
 ### 2026-12-13 13:05 | sumanthvelagala | T009 T010 | CHANGED
 What: Interface stubs for the Notte browser wrapper and the site-adapter base. Types are real (Element, Observation, Action, ActResult, RenewalState); Browser methods raise NotImplementedError until T009 lands.
