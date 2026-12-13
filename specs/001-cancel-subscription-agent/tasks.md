@@ -145,7 +145,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
   - [ ] Store the Notte recording URL on `CancelRequest` after each run
 - [ ] T066 [P] [US5] Dashboard approval card in `dashboard/`: show pending `approvals` rows (summary, screenshot, scope) via Realtime with Approve and Decline buttons calling `/approve`; over-cap offers show the hard-limit refusal and no Approve button
 - [x] T067 [P] [US5] Dashboard policy timeline in `dashboard/`: stream the `events` table (steps, blocks with rule id, approvals) so every P1 to P5 block is visible during the demo
-- [ ] T068 [US5] Dashboard run and deploy notes: `dashboard/README.md`, `.env.example` (`NEXT_PUBLIC_SUPABASE_URL`, anon key only, `NEXT_PUBLIC_AGENT_API_URL`), agent `DASHBOARD_ORIGIN` for CORS, and a reachable URL for the demo (anon key only; never the service-role key)
+- [x] T068 [US5] Dashboard run and deploy notes: `dashboard/README.md`, `.env.example` (`NEXT_PUBLIC_SUPABASE_URL`, anon key only, `NEXT_PUBLIC_AGENT_API_URL`), agent `DASHBOARD_ORIGIN` for CORS, and a reachable URL for the demo (anon key only; never the service-role key)
 
 **Checkpoint**: Dashboard usable on stage
 
