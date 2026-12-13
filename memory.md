@@ -44,3 +44,9 @@ What: `agent/intent.py` parses track / cancel / status / update_cap / unknown. R
 Files: `agent/intent.py`, `tests/unit/test_intent.py`, `agent/__init__.py`, `tests/__init__.py`, `tests/unit/__init__.py`.
 Interface: `parse_intent(text, classifier=None) -> Intent(name, service, monthly_price, cap, clarification)`; `parse_decision(text) -> "approved"|"declined"|None` for yes/no replies (use in T032).
 Gotchas: Empty `__init__.py` files overlap with T001 (shyam-1905); harmless on merge. Caller applies the cap change to Subscription and VirtualCard and logs it.
+
+### 2026-12-13 | shyam-1905 | T061, T007 (schema half) | DONE
+What: Applied `supabase/migrations/0001_init.sql` to the Subzero Supabase project via the Supabase MCP. 9 tables (subscriptions, virtual_cards, cancel_requests, action_log, approvals, offers, receipts, playbooks, events), enums, RLS on all, anon read-only on all but `playbooks`, Realtime on `events`, `subscriptions`, `cancel_requests`. A trigger keeps `virtual_cards.limit` equal to `subscriptions.cap`.
+Files: `supabase/migrations/0001_init.sql`.
+Interface: `subscriptions.user_ref` is the channel user id. `events.type` is one of step, block, approval_requested, viewer_url, done. Agent writes with the service-role key; dashboard reads with the anon key.
+Gotchas: Anon read is public, so demo data only. `playbooks` has no anon policy on purpose. The `rls_auto_enable()` advisory is a Supabase-provided function, not ours. The access layer `agent/ledger.py` (rest of T007) is still to write. Project URL: https://opjmwnbdhsukjzrwgxnk.supabase.co
