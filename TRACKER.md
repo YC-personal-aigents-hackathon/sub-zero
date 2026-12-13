@@ -1,15 +1,15 @@
 # Team tracker
 
-_Updated 2026-12-13 22:43 UTC · main at `10a2f7a Add demo phones guide and day-of checklist (#31)`_
+_Updated 2026-12-13 22:46 UTC · main at `2c0aa50 Register every mock-site adapter in the runtime; resolve adapter by site name (#32)`_
 
-**Overall: 45/68 tasks done (66%)**
+**Overall: 46/68 tasks done (67%)**
 
 | Owner | Area | Done | In review | To do |
 |---|---|---|---|---|
 | `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup, Next.js web dashboard and web chat | 22/27 | 3 | 2 |
 | `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | 8/16 | 1 | 7 |
 | `rcvgonzales` | Photon and web channels, intent parsing, tests | 11/12 | 0 | 1 |
-| `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer | 4/11 | 1 | 6 |
+| `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer | 5/11 | 0 | 6 |
 | `All` | T052 (full quickstart run), T056 (rehearsal) | 0/2 | 0 | 2 |
 
 ## Open PRs
@@ -17,14 +17,14 @@ _Updated 2026-12-13 22:43 UTC · main at `10a2f7a Add demo phones guide and day-
 | PR | Author | State | Title |
 |---|---|---|---|
 | [#46](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/46) | `shyam-1905` | unknown | Polish the Subzero dashboard shell (T068) |
-| [#42](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/42) | `cliu78` | unknown | T023 · Preserve one TraceRoot trace across cancellation approvals |
 | [#41](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/41) | `rcvgonzales` | unknown | Plain-language final replies for every site outcome |
 | [#40](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/40) | `sumanthvelagala` | unknown | Adapter lookup finds every mock gym through the API; tick T016 |
-| [#32](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/32) | `rcvgonzales` | unknown | Fix: all 12 mock sites trackable and cancellable (adapter registration + name resolution) |
 | [#28](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/28) | `shyam-1905` | unknown | Build dashboard chat and approval controls (T045, T066) |
 
 ## Recently merged
 
+- [#42](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/42) T023 · Preserve one TraceRoot trace across cancellation approvals (`cliu78`)
+- [#32](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/32) Fix: all 12 mock sites trackable and cancellable (adapter registration + name resolution) (`rcvgonzales`)
 - [#31](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/31) Demo phones guide and day-of checklist (`rcvgonzales`)
 - [#30](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/30) Post-approval page check: retry on load timing, name what changed (`rcvgonzales`)
 - [#29](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/29) Mount web chat + phone sign-up on agent.runtime; plain approval text (`rcvgonzales`)
@@ -33,8 +33,6 @@ _Updated 2026-12-13 22:43 UTC · main at `10a2f7a Add demo phones guide and day-
 - [#24](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/24) Mock-site variants, smol machine, live eval driver (T004, T006, T037, T038) (`sumanthvelagala`)
 - [#22](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/22) Loop: handle a second cancellation confirmation before failing verification (`sumanthvelagala`)
 - [#21](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/21) Photon listener keeps its position across restarts (`rcvgonzales`)
-- [#20](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/20) T041 and T042 · Review failed seen cases and verify lesson reload (`cliu78`)
-- [#19](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/19) Channels runbook + demo script, test commands in AGENTS.md, CI workflow (`rcvgonzales`)
 
 ## Next up (not started)
 
