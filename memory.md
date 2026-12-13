@@ -84,3 +84,15 @@ What: Photon round trip proven live on WhatsApp (in via Socket.IO, stub reply de
 Files: `channels/photon_spike.py`, `research.md`, `tasks.md`.
 Interface: Send with `projects.send_message(spaceId=message.space.id, senderId=message.receivedBy.id, content={type:"text",format:"plain",text})`, header `idempotency-key`, no `parentMessageId`. Env: `PHOTON_API_KEY`, `PHOTON_PROJECT_ID`.
 Gotchas: Attachments untested. SDK `projects.get` breaks; use `list_messages`. Delivery failure shows only in the sent message's `status`/`failure`.
+
+### 2026-12-13 | rcvgonzales | T031 | DONE
+What: `channels/photon.py`: Socket.IO inbound -> `POST {AGENT_API_URL}/chat` (channel `imessage`, also used for WhatsApp) -> reply sent back; `send(user_id, text, image_ref)` for the API to call. Image goes out as a "Screenshot: <url>" link (attachments untested). Run: `python -m channels.photon`.
+Files: `channels/photon.py`, `tests/unit/test_channels.py`, `pyproject.toml` (added python-dotenv, python-socketio[asyncio_client], aiohttp, httpx).
+Interface: `send(user_id, text, image_ref=None)`; `user_id` = the sender's handle and must have messaged us before (raises `LookupError` otherwise). shyam-1905: call `channels.photon.send(...)` for approval requests when `Approval.channel == "imessage"`.
+Gotchas: Cursor is in memory, so a restart skips messages sent while down. Not yet run against the real /chat (T012 still stubs).
+
+### 2026-12-13 | rcvgonzales | T033 | DONE
+What: `channels/web.py`: `POST /web/chat {user_id,text}` forwards with `channel="web"`; `GET /web/messages/{user_id}?after=` returns agent-initiated messages (approval requests, receipts) for the page to poll; `send(user_id, text, image_ref)` is the outbound.
+Files: `channels/web.py`, `tests/unit/test_channels.py`.
+Interface: shyam-1905: `app.include_router(channels.web.router)` in `agent/api.py`; optionally set `channels.web.chat_fn` to the in-process chat handler to avoid the loopback HTTP call. cliu78: the dashboard chat polls `/web/messages/{user_id}`.
+Gotchas: Outbox is in memory (demo scale), lost on restart.

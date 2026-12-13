@@ -98,9 +98,9 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 **Independent Test**: quickstart.md scenario 1 with the approval given by replying YES in iMessage
 
-- [ ] T031 [US3] Implement `channels/photon.py`: inbound webhook posts to `/chat`, outbound `send(user_id, text, image_ref)` posts replies and approval requests; use the findings from T005 for attachments, otherwise send a link to the screenshot
+- [x] T031 [US3] Implement `channels/photon.py`: inbound webhook posts to `/chat`, outbound `send(user_id, text, image_ref)` posts replies and approval requests; use the findings from T005 for attachments, otherwise send a link to the screenshot
 - [ ] T032 [US3] Implement "yes"/"no" handling in `agent/api.py` so a reply with a pending approval resolves it, with `409` if already decided; make the approval message text match contracts/agent-api.md for both final cancel and over-cap offers
-- [ ] T033 [P] [US3] Implement `channels/web.py` and the `/chat` web adapter route with the same payload shape (`channel` = `web`)
+- [x] T033 [P] [US3] Implement `channels/web.py` and the `/chat` web adapter route with the same payload shape (`channel` = `web`)
 - [ ] T034 [US3] Implement the track flow end to end: "Track IronGym, $40/mo, my cap is $20" creates a Subscription and confirms in the same channel (FR-001)
 - [ ] T035 [US3] Record the channel on every Approval (`Approval.channel`) and show it in the receipt; rehearse one full demo cancel approved from a phone and note it in `quickstart.md`
 - [ ] T036 [P] [US3] Contract test `tests/contract/test_agent_api.py` checking `/chat`, `/approve`, `/ledger`, `/requests/{id}` response shapes against contracts/agent-api.md
