@@ -69,7 +69,7 @@ class Dependencies:
     guard: CredentialGuard = field(default_factory=CredentialGuard)
     lessons_path: Path = field(default_factory=lambda: Path(__file__).with_name("lessons.md"))
     model_name: str | None = None
-    max_steps: int = 40
+    max_steps: int = 16  # the happy path is ~7 steps; a wandering run must end well inside the 3-minute demo target (SC-002, #51)
     phone_number: str | None = None
     # Called once, only when the site has no online route, to read the listed phone number
     # (code reads the page; the model never sees it). Failures mean "no number known".
