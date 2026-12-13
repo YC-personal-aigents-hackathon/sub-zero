@@ -118,7 +118,7 @@ def _rule_parse(text: str) -> Optional[Intent]:
     )
     if m:
         return Intent("status", service=_clean_service(m.group(1)))
-    if re.match(r"\s*(?:status|my subscriptions|list|show)\s*[.!?]*\s*$", t, re.I):
+    if re.match(r"\s*(?:status|my status|what(?:'?s| is) my status|my subscriptions|list|show)\s*[.!?]*\s*$", t, re.I):
         return Intent("status")
     return None
 
