@@ -427,3 +427,7 @@ Tests: `PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run pytest -q tests/
 What: `api.Service(playbooks=...)` loads the site's verified playbook into `Dependencies.playbook` when a request starts and, after a verified pass (in `chat` and `approve`), saves the run with `playbook.from_run` (+ `observations_from_history` from the checkpoints). The playbook key is the subscription's `adapter`. A load or save error is logged and never blocks a cancel. `playbooks=None` (default) = no replay, no save. `agent/runtime.py` passes `playbook.default_store()`.
 Files: `agent/api.py`, `agent/runtime.py` (shyam-1905's, small), `tests/integration/test_playbook_api.py`.
 Needs: on the hosted agent set `PLAYBOOK_STORE=supabase` so playbooks survive restarts (default is a local dir, lost on redeploy).
+
+### 2026-12-13 | shyam-1905 | #45 T048 | DONE
+What: The API adds the latest closed Notte session's replay to the completed request row in the background. It gives Notte a 15-second polling window and returns the final reply independently. TraceRoot links use the existing hosted trace configuration and the same root across approvals.
+Files: `agent/api.py`, `tests/contract/test_run_links.py`.

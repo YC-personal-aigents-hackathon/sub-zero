@@ -103,6 +103,7 @@ Filled in as the code lands (owner of each module adds their command here):
 - Harbor public comparison runs via `python -m eval.bench --commands` and `--run` (cliu78). See [the T058 instructions](eval/README.md#reproduce). Keep the six organizer tasks separate from both the public comparison and the T040 fixtures.
 - Trace checks run offline with `PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run pytest -q tests/unit/test_trace.py`. Pass a request UUID, an action kind and numeric caps. The TraceRoot exporter omits raw model payloads, free text and arbitrary metadata. Run evaluation in a separate process if its text artifacts are needed.
 - T023 request links use the optional `TRACEROOT_PROJECT_ID` from the hosted dashboard path `/projects/<id>/traces`. The API inserts the link with the request when hosted tracing is enabled and sampled. Otherwise `trace_url` stays null. The initial span closes when the graph returns or pauses. Each approval resumes as a child of that same root via the checkpoint's W3C `traceparent`. Use the ledger timestamps for elapsed time including the human wait. Run `tests/contract/test_request_trace.py` to check both channels and a worker restart offline.
+- T048 finished runs fetch the latest closed Notte session's replay in the background and add `recording_url` to `cancel_requests` when available. The final reply can arrive before the link. Run `tests/contract/test_run_links.py` for the offline check.
 - Scenarios to prove it works: `specs/001-cancel-subscription-agent/quickstart.md`
 
 ## Gotchas known so far

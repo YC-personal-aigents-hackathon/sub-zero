@@ -6,7 +6,7 @@ import os
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import datetime, timezone
-from threading import RLock
+from threading import RLock, Thread
 from typing import Literal
 from uuid import uuid4
 
@@ -51,6 +51,7 @@ class Service:
         self.checkpointer = checkpointer
         self.playbooks = playbooks  # agent.playbook Store (US6): None = never replay or save
         self.graphs = {}
+        self._recording_sources = {}
         self.lock = RLock()
 
     def one(self, table, **filters):
@@ -108,6 +109,11 @@ class Service:
             raise HTTPException(503, "Cancellation runtime is not configured")
         deps = self.dependency_factory(subscription, request)
 
+        def browser_factory():
+            browser = deps.browser_factory()
+            self._recording_sources[request_id] = getattr(browser, "recording_url", None)
+            return browser
+
         def event(rid, kind, payload):
             self.store.insert("events", {"request_id": rid, "type": kind, "payload": payload})
 
@@ -140,10 +146,12 @@ class Service:
             return [r | ({"amount": offers[r["scope"][6:]]["price"]} if r["scope"].startswith("offer:") and r["scope"][6:] in offers else {})
                     for r in rows]
 
-        deps = replace(deps, approved_rows=approved_rows, record=lambda rid, row: self.store.insert("action_log", row), event=event, update=update, prepare_approval=prepare)
-        if getattr(deps, "playbook", None) is None:
-            deps = replace(deps, playbook=self.load_playbook(subscription))
-        graph = loop.build(self.checkpointer, dependencies=deps)
+        graph_deps = replace(deps, browser_factory=browser_factory, approved_rows=approved_rows,
+                             record=lambda rid, row: self.store.insert("action_log", row),
+                             event=event, update=update, prepare_approval=prepare)
+        if graph_deps.playbook is None:
+            graph_deps = replace(graph_deps, playbook=self.load_playbook(subscription))
+        graph = loop.build(self.checkpointer, dependencies=graph_deps)
         self.graphs[request_id] = graph
         return graph
 
@@ -205,7 +213,23 @@ class Service:
         service = (subscription or {}).get("service") or "your subscription"
         return messages.final_message(service, result.get("outcome"), reply)
 
+    def _save_recording(self, request_id, recording_url):
+        try:
+            if url := recording_url(wait_s=15):
+                self.store.update("cancel_requests", {"recording_url": url}, id=request_id, state="done")
+        except Exception:
+            # Provider and database exceptions can contain signed URLs.
+            log.warning("Could not save the recording for request %s", request_id)
+
     def response(self, request_id, result):
+        # The graph has closed the latest session by the time it returns a terminal result.
+        if result.get("state") == "done":
+            recording_url = self._recording_sources.pop(request_id, None)
+            if callable(recording_url):
+                try:
+                    Thread(target=self._save_recording, args=(request_id, recording_url), daemon=True).start()
+                except RuntimeError:
+                    log.warning("Could not start recording lookup for request %s", request_id)
         pending = self.pending(request_id)
         reply = pending["summary"] if pending else result.get("reply", "Cancellation is running.")
         if not pending:
