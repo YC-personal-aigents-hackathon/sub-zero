@@ -55,3 +55,9 @@ Gotchas: Anon read is public, so demo data only. `playbooks` has no anon policy 
 What: `channels/photon_spike.py` written (Socket.IO in, `send_message` out, stub agent uses `parse_intent`). Imports verified; NOT yet run live: needs `PHOTON_PROJECT_ID` (`pho_prj_...`) and a paired phone. Our key is Photon Beta (2.0), so `photonhq-api==0.6.0`, host `api.photon.codes`. Image support: Beta iMessage supports attachments; send shape still to confirm live.
 Files: `channels/photon_spike.py`, `channels/__init__.py`, `research.md` (R2 note).
 Gotchas: Add `photonhq-api==0.6.0`, `python-socketio[asyncio_client]`, `aiohttp` to pyproject (T002, shyam-1905). Env names: `PHOTON_API_KEY`, `PHOTON_PROJECT_ID`.
+
+### 2026-12-13 | rcvgonzales | T005 | DONE
+What: Photon round trip proven live on WhatsApp (in via Socket.IO, stub reply delivered). iMessage inbound also works on the shared line; threaded iMessage reply failed (502), unthreaded dispatched. Findings in `research.md` R2.
+Files: `channels/photon_spike.py`, `research.md`, `tasks.md`.
+Interface: Send with `projects.send_message(spaceId=message.space.id, senderId=message.receivedBy.id, content={type:"text",format:"plain",text})`, header `idempotency-key`, no `parentMessageId`. Env: `PHOTON_API_KEY`, `PHOTON_PROJECT_ID`.
+Gotchas: Attachments untested. SDK `projects.get` breaks; avoid. Not in Beta Python SDK docs: delivery failure shows only via `status`/`failure` on the message, so poll if you need to confirm delivery. Next: T031 `channels/photon.py` once `agent/api.py` lands.
