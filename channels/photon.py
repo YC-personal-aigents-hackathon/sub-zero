@@ -192,6 +192,33 @@ def send(
             pass  # the link already went out
 
 
+# --- Listener position (survives restarts) -----------------------------------------------
+
+def cursor_path() -> str:
+    return os.environ.get("PHOTON_CURSOR_FILE", ".photon_cursor")
+
+
+def load_cursor(path: Optional[str] = None) -> int:
+    """Last processed event number, or 0 if none or unreadable (start from new events)."""
+    try:
+        with open(path or cursor_path()) as f:
+            return max(0, int(f.read().strip() or 0))
+    except (OSError, ValueError):
+        return 0
+
+
+def save_cursor(seq: int, path: Optional[str] = None) -> None:
+    """Atomic write so a crash cannot leave a half-written number."""
+    path = path or cursor_path()
+    tmp = f"{path}.tmp"
+    try:
+        with open(tmp, "w") as f:
+            f.write(str(int(seq)))
+        os.replace(tmp, path)
+    except OSError:
+        pass  # a missed save only means a few events may replay; replies are deduped by message id
+
+
 # --- Inbound handling ---------------------------------------------------------------------
 
 def post_chat(channel: str, user_id: str, text: str) -> dict:
@@ -248,7 +275,7 @@ async def listen() -> None:
 
     project_id = os.environ["PHOTON_PROJECT_ID"]
     sio = socketio.AsyncClient()
-    cursor = 0
+    cursor = load_cursor()  # resume after a restart without skipping or replaying
     queue: asyncio.Queue = asyncio.Queue()
 
     @sio.event
@@ -261,6 +288,7 @@ async def listen() -> None:
                 start = result.get("startSeq") or 0
                 if cursor == 0 and start > 0:
                     cursor = start
+                    save_cursor(cursor)
                 print("Photon channel listening.")
             else:
                 print("Photon subscribe failed:", result["error"]["code"])
@@ -277,7 +305,7 @@ async def listen() -> None:
             return
         cursor = seq
         if event["type"] == "message.received":
-            queue.put_nowait(event["data"]["object"])
+            queue.put_nowait((seq, event["data"]["object"]))
 
     await sio.connect(
         HOST,
@@ -288,7 +316,7 @@ async def listen() -> None:
     try:
         while True:
             try:
-                msg = await asyncio.wait_for(queue.get(), timeout=10)
+                seq, msg = await asyncio.wait_for(queue.get(), timeout=10)
             except asyncio.TimeoutError:
                 if _pending:
                     await asyncio.to_thread(retry_pending)
@@ -297,6 +325,7 @@ async def listen() -> None:
                 await asyncio.to_thread(handle_inbound, msg)  # blocking HTTP, keep the loop free
             except Exception:
                 pass  # one bad message must never stop the listener
+            save_cursor(seq)  # this message's own event number, only after it was handled (or parked for retry)
     finally:
         await sio.disconnect()
 

@@ -254,3 +254,7 @@ Needs: T006 is ticked once the Render URL is live. Agent side then sets `MOCKSIT
 What: P3 now applies only to an explicit final cancel label/route, and a failed browser action returns to observe/propose with the result in the next model prompt. CredentialGuard covers all `VAULT_*` values. Added `notte` for the local browser backend and `python-multipart` for FastAPI forms; documented Chromium setup. The mock admin token is accepted only in a header to keep it out of request URLs/access logs. `uvicorn` was already in `pyproject.toml`.
 Files: `agent/policy.py`, `agent/loop.py`, `agent/config.py`, `mocksites/server.py`, `pyproject.toml`, `uv.lock`, `.env.example`, `AGENTS.md`, tests.
 Tests: `PLAYWRIGHT_BROWSERS_PATH=/tmp/subzero-pw-cache uv run pytest -q` (237 passed); `uv sync --frozen --dry-run` clean. Browser tests used the cached Chromium 1208 build because downloading the matching build stalled.
+
+### 2026-12-13 | rcvgonzales | T031 | CHANGED
+What: The Photon listener now saves its position (`.photon_cursor`, override with `PHOTON_CURSOR_FILE`, gitignored) after each handled message and resumes from it, so a restart neither skips messages sent while it was down nor replays old ones. The saved number is the handled message's own event number, so a queued later message is never skipped. Replays are still deduped by message id.
+Files: `channels/photon.py`, `tests/unit/test_channels.py`, `.gitignore`.

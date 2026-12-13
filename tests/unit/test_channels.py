@@ -180,3 +180,20 @@ def test_adapters_never_log_message_content(capsys):
     photon.handle_inbound(msg("m2", text=secret), chat_fn=lambda *a: {"reply": "echo " + secret}, send_fn=boom)
     out = capsys.readouterr()
     assert "hunter2" not in out.out + out.err
+
+
+def test_cursor_roundtrip_and_bad_files(tmp_path):
+    f = str(tmp_path / "cur")
+    assert photon.load_cursor(f) == 0                       # missing file: start from new events
+    photon.save_cursor(41, f); photon.save_cursor(42, f)
+    assert photon.load_cursor(f) == 42
+    (tmp_path / "cur").write_text("garbage"); assert photon.load_cursor(f) == 0
+    (tmp_path / "cur").write_text("-5"); assert photon.load_cursor(f) == 0
+    photon.save_cursor(7, str(tmp_path / "no" / "such" / "dir"))   # unwritable: must not raise
+    assert not (tmp_path / "cur.tmp").exists()
+
+
+def test_cursor_file_env_override(tmp_path, monkeypatch):
+    monkeypatch.setenv("PHOTON_CURSOR_FILE", str(tmp_path / "c"))
+    photon.save_cursor(9)
+    assert photon.load_cursor() == 9
