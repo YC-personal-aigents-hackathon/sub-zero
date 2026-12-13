@@ -442,3 +442,8 @@ Needs: on the hosted agent set `PLAYBOOK_STORE=supabase` so playbooks survive re
 
 ## 2026-12-13 rcvgonzales: screenshot access reworked (review on #57)
 - The table now stores only the screenshot file name. Each reply carries a signed, 15-minute link (`SCREENSHOT_SECRET` optional, `SCREENSHOT_TTL` seconds); `/screenshots/{name}` needs a valid `exp` and `sig` or returns 404. Without `AGENT_PUBLIC_URL` there is no link at all (no relative URL).
+
+## 2026-12-13 rcvgonzales: speed (phone and dashboard both slow)
+- Could not measure live (no keys here); fixed the two causes visible in code. (1) `openai_model` sent no reasoning setting, so reasoning models think at their slow default on every step; now `reasoning_effort` = `MODEL_REASONING_EFFORT` (default low; `off` disables; retried without it if the model rejects it). (2) `Service` held one global lock for a whole browser run, so every other request (dashboard chat, other users, YES) waited; now one lock per user.
+- Added timing logs (`subzero.loop`: "model call Xs", "observe Xs") so the real bottleneck shows in the uvicorn terminal. If runs are still slow, send me those lines.
+- Edits in Shyam's agent/loop.py and agent/api.py.

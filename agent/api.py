@@ -23,7 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field
 
-from agent import config, intent, ledger, loop, messages, playbook, policy, trace, track
+from agent import config, deals, intent, ledger, loop, messages, playbook, policy, trace, track
 
 log = logging.getLogger(__name__)
 
@@ -58,6 +58,7 @@ class Service:
         self.playbooks = playbooks  # agent.playbook Store (US6): None = never replay or save
         self.graphs = {}
         self.lock = RLock()
+        self._user_locks = {}
         self.shots_dir = Path(os.getenv("SCREENSHOT_DIR", ".screenshots"))
         self.shots = {}  # request id -> screenshot file name (never a URL: the table is readable by anon)
         self.shot_secret = os.getenv("SCREENSHOT_SECRET") or secrets.token_hex(32)  # per process if unset
@@ -90,6 +91,11 @@ class Service:
             return int(exp) >= time.time() and hmac.compare_digest(str(sig), self._shot_sig(name, int(exp)))
         except (TypeError, ValueError):
             return False
+
+    def lock_for(self, user_ref):
+        """One lock per user: a slow browser run for one user no longer blocks everyone else."""
+        with self.lock:
+            return self._user_locks.setdefault(user_ref, RLock())
 
     def one(self, table, **filters):
         rows = self.store.rows(table, **filters)
@@ -256,7 +262,9 @@ class Service:
         return {"reply": reply, "request_id": request_id, "pending_approval": pending}
 
     def approve(self, approval_id, decision, channel):
-        with self.lock:
+        a = self.one("approvals", id=approval_id)
+        owner = self.one("subscriptions", id=self.one("cancel_requests", id=a["request_id"])["subscription_id"]).get("user_ref")
+        with self.lock_for(owner):
             a = self.one("approvals", id=approval_id)
             if a["status"] != "pending":
                 raise HTTPException(409, "Approval already decided")
@@ -278,7 +286,7 @@ class Service:
                 return self.response(request["id"], result)
 
     def chat(self, body):
-        with self.lock:
+        with self.lock_for(body.user_id):
             decision = intent.parse_decision(body.text)
             if decision:
                 pending = []
@@ -299,6 +307,16 @@ class Service:
                 if parsed.service:
                     rows = [s for s in rows if s["service"].casefold() == parsed.service.casefold()]
                 reply = self.status_reply(rows, parsed.service)
+            elif parsed.name == "deals":
+                subscriptions = self.store.rows("subscriptions", user_ref=body.user_id)
+                matches = [r for r in subscriptions if parsed.service and
+                           r["service"].casefold() == parsed.service.casefold()]
+                one = matches[0] if len(matches) == 1 else None
+                service = parsed.service
+                if not service and len(subscriptions) == 1:
+                    one = subscriptions[0]
+                    service = one["service"]
+                reply = deals.find(body.text, service, one and one["monthly_price"], one and one["cap"])
             elif parsed.name in {"cancel", "update_cap"}:
                 candidates = self.store.rows("subscriptions", user_ref=body.user_id)
                 candidates = [s for s in candidates if not parsed.service or s["service"].casefold() == parsed.service.casefold()]
