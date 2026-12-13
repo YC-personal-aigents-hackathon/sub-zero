@@ -255,3 +255,12 @@ def test_web_bounds_sessions_text_and_outbox():
     for i in range(w.MAX_OUTBOX + 50):
         w.send("web-u", str(i))
     assert len(w.messages_since("web-u")) == w.MAX_OUTBOX
+
+
+def test_photon_handle_cannot_claim_a_web_session_id():
+    from channels.photon import parse_inbound
+    msg = {"id": "m1", "platform": "imessage", "sentBy": {"kind": "human", "handle": "web-abc123"},
+           "content": {"type": "text", "text": "YES"}, "space": {"id": "s"}, "receivedBy": {"id": "r"}}
+    assert parse_inbound(msg) is None
+    msg["sentBy"]["handle"] = "+15129470245"
+    assert parse_inbound(msg) is not None
