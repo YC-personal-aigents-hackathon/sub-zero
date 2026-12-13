@@ -40,18 +40,7 @@ export default function AgentStatus() {
 
   return (
     <p className="agent-status" data-online={online} role="status">
-      <span>
-        {online === null ? (
-          "Checking agent connection…"
-        ) : online ? (
-          "Agent online"
-        ) : (
-          <>
-            Agent unreachable. Start it with{" "}
-            <code>uv run uvicorn agent.runtime:app --port 8010</code>
-          </>
-        )}
-      </span>
+      <span>{online === null ? "Checking agent" : online ? "Agent online" : "Agent offline"}</span>
     </p>
   );
 }

@@ -432,3 +432,8 @@ Needs: on the hosted agent set `PLAYBOOK_STORE=supabase` so playbooks survive re
 - Could not measure live (no keys here); fixed the two causes visible in code. (1) `openai_model` sent no reasoning setting, so reasoning models think at their slow default on every step; now `reasoning_effort` = `MODEL_REASONING_EFFORT` (default low; `off` disables; retried without it if the model rejects it). (2) `Service` held one global lock for a whole browser run, so every other request (dashboard chat, other users, YES) waited; now one lock per user.
 - Added timing logs (`subzero.loop`: "model call Xs", "observe Xs") so the real bottleneck shows in the uvicorn terminal. If runs are still slow, send me those lines.
 - Edits in Shyam's agent/loop.py and agent/api.py.
+
+### 2026-12-13 | shyam-1905 | Dashboard UX redesign | DONE
+What: Rebuilt the web dashboard around the subscription ledger, dedicated subscription details, grouped activity, and a persistent chat dock with inline approvals, verified receipts, and a live browser drawer. Added subscription login indicators and a credentials form that handles older agent deployments.
+Files: `dashboard/app/`, `dashboard/components/`, `dashboard/lib/`.
+Tests: Dashboard lint and production build passed. Chromium checks at 1440px and 360px covered navigation, activity filters, approval and refusal, live-to-receipt transitions, and the mock credentials flow. The port 3007 dashboard read the live port 8010 ledger and sent Status through a browser test CORS relay. Approval, browser sessions, and credential writes were exercised with fixtures.

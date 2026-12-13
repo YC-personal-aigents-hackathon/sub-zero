@@ -1,20 +1,5 @@
 import type { EventRow } from "./types";
 
-export function relativeTime(date: string, now: number): string {
-  const elapsed = now - Date.parse(date);
-  if (!Number.isFinite(elapsed)) return "Time unavailable";
-
-  const minutes = Math.floor(elapsed / 60_000);
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes} min ago`;
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hr ago`;
-
-  const days = Math.floor(hours / 24);
-  return `${days} ${days === 1 ? "day" : "days"} ago`;
-}
-
 export function textField(payload: unknown, key: string): string | undefined {
   if (!payload || typeof payload !== "object") return;
   const value = (payload as Record<string, unknown>)[key];
@@ -22,10 +7,15 @@ export function textField(payload: unknown, key: string): string | undefined {
 }
 
 export function httpsUrl(value: unknown): string | undefined {
+  const url = httpUrl(value);
+  return url?.startsWith("https:") ? url : undefined;
+}
+
+export function httpUrl(value: unknown): string | undefined {
   if (typeof value !== "string") return;
   try {
     const url = new URL(value);
-    if (url.protocol === "https:" && !url.username && !url.password) return url.href;
+    if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password) return url.href;
   } catch {
     return;
   }
@@ -39,7 +29,7 @@ export function outcomeLabel(outcome: unknown): string {
     case "stopped_safely":
       return "Stopped safely";
     case "fail":
-      return "Did not pass";
+      return "Renewal unverified";
     default:
       return "Finished";
   }
@@ -58,18 +48,22 @@ const actions = new Map([
 ]);
 
 export function stepLabel(payload: unknown): string {
+  if (payload && typeof payload === "object") {
+    if ("page_changed_in" in payload) return "The site changed while waiting for approval";
+    if ("playbook" in payload) return "Rechecked the site before continuing";
+  }
   const message = textField(payload, "message") ?? textField(payload, "description");
   if (message) return message;
 
   const executed = textField(payload, "executed");
-  if (executed) return actions.get(executed)?.[1] ?? "Step";
+  if (executed) return actions.get(executed)?.[1] ?? "Completed a site action";
 
   const action = payload && typeof payload === "object" && "action" in payload
     ? payload.action
     : undefined;
   const kind = textField(action, "kind") ?? textField(payload, "kind");
   const label = kind && actions.get(kind)?.[0];
-  return label ? `Checked whether to ${label.toLowerCase()}` : "Step";
+  return label ? `Checked whether to ${label.toLowerCase()}` : "Checked the subscription site";
 }
 
 export function eventLabel(event: EventRow): string {

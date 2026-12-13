@@ -1,23 +1,17 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState, type FormEvent } from "react";
-import { decide, getLedger, sendCapChange, userId } from "@/lib/api";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { decide, sendCapChange, userId } from "@/lib/api";
 import { approvalSummary, getPending, isOverCap, publishMessage, publishReply, setPending, usePending, type PendingApproval } from "@/lib/pending";
+import { httpUrl } from "@/lib/format";
+import { money } from "@/lib/activity";
 import { supabase } from "@/lib/supabase";
 import type { Subscription } from "@/lib/types";
 
-const dollars = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  trailingZeroDisplay: "stripIfInteger",
-});
 const validAmount = /^\d{1,8}(?:\.\d{1,2})?$/;
 
-export default function ApprovalCard() {
-  const { approvals, refusal } = usePending();
-  const approval = approvals[0];
-
+export function useApprovalSync() {
   useEffect(() => {
     let active = true;
     let sequence = 0;
@@ -56,39 +50,27 @@ export default function ApprovalCard() {
       void supabase.removeChannel(updates);
     };
   }, []);
-
-  if (!approval && !refusal) return null;
-  return <ApprovalDetails key={approval?.id ?? refusal?.requestId ?? refusal?.text} approval={approval} />;
 }
 
-function ApprovalDetails({ approval }: { approval?: PendingApproval }) {
+export default function ApprovalCard({
+  approval, subscription, onChange,
+}: {
+  approval?: PendingApproval;
+  subscription?: Subscription;
+  onChange: () => void;
+}) {
   const { refusal, progress } = usePending();
-  const [subscription, setSubscription] = useState<Subscription>();
+  const headingId = useId();
+  const amountId = useId();
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
   const summary = approvalSummary(approval);
   const serviceHint = summary.service ?? (!approval ? refusal?.service : undefined);
-  const requestId = approval?.request_id ?? refusal?.requestId;
   const context = approval ? approval.cancel_requests : refusal?.context;
-  const subscriptionId = context?.subscription_id;
   const service = subscription?.service ?? serviceHint;
   const blocked = approval ? isOverCap(`${approval.scope} ${approval.summary}`) : !!refusal;
   const offer = approval?.scope.startsWith("offer:") ?? false;
-  const screenshot = approval?.screenshot_ref;
-
-  useEffect(() => {
-    let active = true;
-    void getLedger().then((rows) => {
-      if (!active) return;
-      const match = subscriptionId
-        ? rows.find((row) => row.id === subscriptionId)
-        : rows.find((row) => requestId && row.history?.some((step) => step.request_id === requestId));
-      // Phone and web can track separate subscriptions with the same service name.
-      const byName = rows.filter((row) => row.service.toLowerCase() === serviceHint?.toLowerCase());
-      setSubscription(match ?? (byName.length === 1 ? byName[0] : undefined));
-    }).catch(() => { /* Price and cap are optional when the ledger is unavailable. */ });
-    return () => { active = false; };
-  }, [requestId, serviceHint, subscriptionId]);
+  const screenshot = httpUrl(approval?.screenshot_ref);
 
   async function choose(decision: "approved" | "declined") {
     if (!approval || blocked || getPending().progress) return;
@@ -106,6 +88,7 @@ function ApprovalDetails({ approval }: { approval?: PendingApproval }) {
       }
     } finally {
       setPending({ progress: null });
+      onChange();
     }
   }
 
@@ -131,21 +114,22 @@ function ApprovalDetails({ approval }: { approval?: PendingApproval }) {
       setError("Couldn't set your cap. Check your connection and try again.");
     } finally {
       setPending({ progress: null });
+      onChange();
     }
   }
 
   return (
-    <section className={`subzero-approval${blocked ? " subzero-approval-blocked" : ""}`} aria-labelledby="subzero-approval-heading">
-      <p className="eyebrow">{blocked ? "Blocked by your cap" : "Your OK is needed"}</p>
-      <h2 id="subzero-approval-heading">
-        {blocked ? "Offer refused" : offer ? "Review this offer" : `Cancel ${service ?? "this subscription"}? This is the final step.`}
-      </h2>
+    <section className="approval" data-tone={blocked ? "blocked" : "waiting"} aria-labelledby={headingId}>
+      <p className="approval-label">{blocked ? "Blocked by your cap" : "Your OK is needed"}</p>
+      <h3 id={headingId}>
+        {blocked ? "Offer refused" : offer ? "Review this offer" : `Cancel ${service ?? "this subscription"}?`}
+      </h3>
       {blocked ? (
         <>
           <p className="approval-copy">
             {(!approval && refusal?.text) || summary.detail || "Your spending cap is a hard limit. Subzero cannot accept this offer."}
           </p>
-          {!service && <p className="approval-copy">To raise it, send “Set my [subscription name] cap to [amount]” in chat.</p>}
+          <p className="approval-copy">The spending cap is a hard limit. {service ? "Use the field below to raise it." : "To raise it, send “Set my [service] cap to [amount]” in chat."}</p>
         </>
       ) : (
         <p className="approval-copy">
@@ -154,21 +138,21 @@ function ApprovalDetails({ approval }: { approval?: PendingApproval }) {
       )}
       {subscription && (
         <dl className="approval-values">
-          <div><dt>Current price</dt><dd>{dollars.format(subscription.monthly_price)} a month</dd></div>
-          <div><dt>Your cap</dt><dd>{dollars.format(subscription.cap)}</dd></div>
+          <div><dt>Current price</dt><dd>{money.format(subscription.monthly_price)} a month</dd></div>
+          <div><dt>Your cap</dt><dd>{money.format(subscription.cap)}</dd></div>
         </dl>
       )}
-      {screenshot && /^https?:\/\//i.test(screenshot) && (
-        <Image className="subzero-approval-screenshot" src={screenshot} alt="Site at the approval step" width={640} height={400} unoptimized />
+      {screenshot && (
+        <Image className="approval-screenshot" src={screenshot} alt="Site at the approval step" width={640} height={400} unoptimized />
       )}
-      {error && <p className="subzero-approval-error" role="alert">{error}</p>}
+      {error && <p className="approval-error" role="alert">{error}</p>}
       {blocked && service && (
         <form onSubmit={changeCap}>
-          <label htmlFor="subzero-new-cap">New {service} cap in dollars</label>
-          <div className="subzero-approval-controls">
+          <label htmlFor={amountId}>New {service} cap in dollars</label>
+          <div className="approval-controls">
             <input
               className="input"
-              id="subzero-new-cap"
+              id={amountId}
               type="text"
               inputMode="decimal"
               autoComplete="off"
@@ -181,7 +165,7 @@ function ApprovalDetails({ approval }: { approval?: PendingApproval }) {
         </form>
       )}
       {!blocked && (
-        <div className="subzero-approval-controls">
+        <div className="approval-controls">
           <button className="button" type="button" disabled={!!progress} onClick={() => void choose("approved")}>Approve</button>
           <button className="button-secondary" type="button" disabled={!!progress} onClick={() => void choose("declined")}>Decline</button>
         </div>
