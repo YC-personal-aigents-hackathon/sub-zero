@@ -114,3 +114,11 @@ def test_web_outbox_polling(client):
     assert got[0]["image_ref"] == "http://shot"
     assert [m["text"] for m in client.get(f"/web/messages/u1?after={got[0]['id']}").json()] == ["Receipt"]
     assert client.get("/web/messages/nobody").json() == []
+
+
+def test_adapters_never_log_message_content(capsys):
+    secret = "my password is hunter2-SECRET"
+    photon.handle_inbound(msg(text=secret), chat_fn=lambda *a: {"reply": "echo " + secret}, send_fn=lambda *a: None)
+    web.send("u", secret)
+    out = capsys.readouterr()
+    assert "hunter2" not in out.out + out.err

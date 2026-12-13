@@ -66,8 +66,9 @@ async def check() -> None:
         )
         print(f"OK: {len(page.items)} recent message(s)")
         for m in page.items:
+            # Metadata only (P5): message text could contain a credential a user typed.
             d = m.model_dump(mode="json")
-            print(" ", d.get("platform"), (d.get("content") or {}).get("text"))
+            print(" ", d.get("platform"), (d.get("content") or {}).get("type"))
 
 
 async def run() -> None:
@@ -105,7 +106,8 @@ async def run() -> None:
                 },
             })
         )
-        print("FINDINGS reply:", json.dumps(out.model_dump(mode="json"))[:300])
+        d = out.model_dump(mode="json")  # log id and status only: never content or handles
+        print("FINDINGS reply:", json.dumps({"id": d.get("id"), "status": d.get("status")}))
 
     @sio.event
     async def connect():
