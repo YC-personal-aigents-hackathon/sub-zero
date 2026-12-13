@@ -157,3 +157,9 @@ Gotchas: Browser, adapter and verifier implementations were still stubs at this 
 What: Rebased onto main (after #6 policy, #7 approval, #4). The loop and `/approve` now pass the full policy context: `cap`, `site_domain`, `current_url` (browser URL, falls back to start_url), `request_id` and ledger-backed `approved_rows` (offer approvals carry the offer price as `amount`). Removed the duplicate NeedsApproval gating from `check_policy`. Tests run the real `policy.check`; added a real-policy test (in-domain allow, over-cap Block P1 even with an approved row). 146 tests pass.
 Files: `agent/loop.py`, `agent/api.py`, `tests/integration/test_loop.py`.
 Gotchas: `Dependencies.approved_rows(request_id)` must return approved Approval rows only; never build them from model output.
+
+### 2026-12-13 | rcvgonzales | T035 | CHANGED
+What: `channels/router.py` gives the agent one `send(user_id, text, image_ref) -> bool` that routes `web-...` ids to `channels.web` and everything else to `channels.photon`; failures are logged without content and return False.
+Files: `channels/router.py`, `tests/unit/test_router.py`.
+Interface: shyam-1905: pass `channels.router.send` as the `send` service for `approval.py` / the loop. Review notes on merged #8: (1) no production `dependency_factory` exists yet, so `/chat` cancel raises in a real run (only tests build deps); (2) `services.send(..., None)` never sends the approval screenshot link, so the approval message has no screenshot (PRD wants summary plus screenshot); (3) `send` return value is ignored, so a failed delivery leaves the approval silently unseen.
+Needs: T035 rehearsal (full demo cancel approved from a phone) waits on a real dependency factory (browser, ledger, send).
