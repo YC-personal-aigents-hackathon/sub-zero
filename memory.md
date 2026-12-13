@@ -427,3 +427,8 @@ Tests: `PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run pytest -q tests/
 What: `api.Service(playbooks=...)` loads the site's verified playbook into `Dependencies.playbook` when a request starts and, after a verified pass (in `chat` and `approve`), saves the run with `playbook.from_run` (+ `observations_from_history` from the checkpoints). The playbook key is the subscription's `adapter`. A load or save error is logged and never blocks a cancel. `playbooks=None` (default) = no replay, no save. `agent/runtime.py` passes `playbook.default_store()`.
 Files: `agent/api.py`, `agent/runtime.py` (shyam-1905's, small), `tests/integration/test_playbook_api.py`.
 Needs: on the hosted agent set `PLAYBOOK_STORE=supabase` so playbooks survive restarts (default is a local dir, lost on redeploy).
+
+## 2026-12-13 rcvgonzales: speed (phone and dashboard both slow)
+- Could not measure live (no keys here); fixed the two causes visible in code. (1) `openai_model` sent no reasoning setting, so reasoning models think at their slow default on every step; now `reasoning_effort` = `MODEL_REASONING_EFFORT` (default low; `off` disables; retried without it if the model rejects it). (2) `Service` held one global lock for a whole browser run, so every other request (dashboard chat, other users, YES) waited; now one lock per user.
+- Added timing logs (`subzero.loop`: "model call Xs", "observe Xs") so the real bottleneck shows in the uvicorn terminal. If runs are still slow, send me those lines.
+- Edits in Shyam's agent/loop.py and agent/api.py.
