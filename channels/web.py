@@ -41,7 +41,9 @@ def send(user_id: str, text: str, image_ref: Optional[str] = None) -> None:
     global _next_id
     with _lock:
         _next_id += 1
-        _outbox[user_id].append({"id": _next_id, "text": text, "image_ref": image_ref})
+        box = _outbox[user_id]
+        box.append({"id": _next_id, "text": text, "image_ref": image_ref})
+        del box[:-MAX_OUTBOX]  # keep the newest only; a closed tab cannot grow memory forever
 
 
 def messages_since(user_id: str, after: int = 0) -> list[dict]:
@@ -63,12 +65,18 @@ chat_fn: Callable[[str, str, str], dict] = _post_chat
 
 
 _sessions: dict[str, str] = {}  # token -> user_id (server-generated)
+MAX_SESSIONS = 5000   # /web/session is unauthenticated: bound it, oldest session drops first
+MAX_OUTBOX = 200
+MAX_TEXT = 2000
 
 
 def new_session() -> tuple[str, str]:
     token, user_id = secrets.token_urlsafe(32), f"web-{uuid.uuid4().hex}"
     with _lock:
         _sessions[token] = user_id
+        while len(_sessions) > MAX_SESSIONS:
+            old = _sessions.pop(next(iter(_sessions)))
+            _outbox.pop(old, None)
     return token, user_id
 
 
@@ -97,6 +105,8 @@ def web_chat(body: ChatIn, authorization: Optional[str] = Header(default=None)) 
     user_id = user_for(authorization)
     if not body.text.strip():
         raise HTTPException(status_code=400, detail="text is required")
+    if len(body.text) > MAX_TEXT:
+        raise HTTPException(status_code=413, detail=f"message too long (max {MAX_TEXT} characters)")
     try:
         return chat_fn(CHANNEL, user_id, body.text)
     except Exception:

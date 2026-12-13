@@ -199,7 +199,9 @@ class Service:
                 if len(candidates) != 1:
                     raise HTTPException(400, "Name one subscription")
                 s = candidates[0]
-                if parsed.name == "update_cap":
+                if parsed.name == "update_cap" and not (0 <= parsed.cap <= track.MAX_AMOUNT):
+                    reply = "That cap doesn't look right. Please give an amount between $0 and $100,000."
+                elif parsed.name == "update_cap":
                     self.store.update("subscriptions", {"cap": parsed.cap}, id=s["id"])
                     # DB trigger synchronizes the virtual card limit.
                     self.store.insert("events", {"type": "step", "payload": {"action": "update_cap", "subscription_id": s["id"], "cap": parsed.cap}})

@@ -328,3 +328,8 @@ Gotchas: The live anon schema has both URL columns, but the two finished rows ch
 - Checked live on oldironclub (real loop, deployed mock site): ends `stopped_safely`, no browser opened.
 - Finding for owners: no adapter sets `Dependencies.phone_number`, so the call-only reply never includes 1-800-555-0199 (the call wall's tel link). Spec says tell the user. Needs the adapter or loop owner (Sumanth / Shyam) to scrape the tel: link on the route page. Not changed by me.
 - Not run: the model-driven pause trap, double confirm and survey loop sites need OPENAI_API_KEY and Notte; their endings map to the same replies tested above.
+
+## 2026-12-13 rcvgonzales: self-attack on intent, web channel and caps
+- Probed my own surfaces with hostile input. Held: client user_id ignored, bad/missing/odd-case tokens 401, negated/quoted/injected cap commands never become update_cap.
+- Fixed: "track IronGym $1e9 cap $20" priced it at $1 (now asks for the price); unauthenticated /web/session and the outbox grew without limit (caps 5000 sessions, 200 messages); 1 MB chat text accepted (now 413 above 2000 chars); "set cap to $1000000" was accepted (api now refuses outside $0 to $100,000, 1 small edit in agent/api.py).
+- Open QA issues #36 #37 #39 #43 #44 #45 #35 #34 are other owners' files; none assigned to me.
