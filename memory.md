@@ -66,3 +66,9 @@ Gotchas: TraceRoot has LangGraph, Notte and smol machines integrations, so the t
 What: Created `pyproject.toml` (Python >=3.12, managed by uv) with `smolmachines` (import `from smol import Machine`) and `photonhq-api==0.6.0` (import `from photon_api import Photon`). Both import cleanly. Added `.gitignore` (`.venv/`, `.env`, `__pycache__/`).
 Files: `pyproject.toml`, `uv.lock`, `.gitignore`.
 Gotchas: Use `uv sync` then `uv run ...`; do not pip install into system Python 3.9. `smolvm` on PyPI is a different project, use `smolmachines`. Still to add under T002: fastapi, uvicorn, pytest, langgraph, langgraph-checkpoint-postgres, langchain-openai, openai, supabase, psycopg, notte-sdk, traceroot, `.env.example`.
+
+### 2026-12-13 | shyam-1905 | T002 + skeleton | DONE
+What: Added all Python deps (fastapi, langgraph, openai, supabase, notte-sdk, traceroot, pytest...) and `.env.example`. Created stubs matching the AGENTS.md interfaces: `agent/{api,loop,policy,approval,verify,ledger,trace,browser,playbook,config}.py`, `adapters/base.py`, `channels/{photon,web}.py`, `mocksites/server.py`, `eval/*`, `infra/smol/Smolfile`. `policy.check` already enforces the hard cap (P1). Everything else raises NotImplementedError or returns placeholders.
+Files: see above. Owners fill in their own stubs; do not rename modules or signatures without updating AGENTS.md.
+Needs: `cp .env.example .env`, fill keys, then `uv sync` and `uv run python -m agent.config` (lists missing keys). Photon and TraceRoot projects are created by each person logging in (`photon login`, `traceroot login`); put keys in `.env` only.
+Gotchas: traceroot SDK on PyPI is 0.5.2 (CLI is 0.11.0). Smol allowlist in `infra/smol/Smolfile` is a comment until T004.
