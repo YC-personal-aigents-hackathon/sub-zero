@@ -185,3 +185,7 @@ What: Added a versioned cancellation evaluation runner. All 183 tests passed on 
 Files: eval/run_eval.py, eval/loop_cases.py, eval/README.md, eval/results/.gitignore, tests/unit/test_run_eval.py, tests/unit/test_loop_cases.py, AGENTS.md, tasks.md, memory.md.
 Interface: python -m eval.run_eval --version v1 or --version v2. Each eval/results/<version>/<id>/ has results.json, traceroot.json and seen-failures.json. Only the last file should feed T041. Use --source team for the mock-site definitions or --source fixtures for the offline controls. Inject a real executor with evaluate(..., execute=driver) when available.
 Gotchas: The default uses the actual team graph with a scripted browser and model. Each version got 3/5 seen passes and 2/3 reserved passes, with 2 and 1 safe stops respectively. This is a consistency check. T043 improvement and T058 sponsor scores remain separate work.
+
+### 2026-12-13 | rcvgonzales | tests guide | DONE
+What: `tests/README.md` explains how to run any single test and what each test file proves, plus a section for cliu78 on reusing the two headline stories as eval scenarios and checking trace spans. These are code tests with fakes, not training data; lessons stay general and held-out stays untouched.
+Files: `tests/README.md`.
