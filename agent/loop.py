@@ -41,6 +41,7 @@ class State(TypedDict, total=False):
     reply: str
     receipt: dict | None
     approved: bool
+    confirm_rounds: int
 
 
 @dataclass
@@ -87,6 +88,11 @@ def openai_model(model_name: str, prompt: str) -> dict:
                   {"role": "user", "content": prompt}],
     )
     return json.loads(response.choices[0].message.content or "{}")
+
+
+# After a confirm click, verification may go back to the page this many times when renewal is
+# still on (sites with a second "Confirm cancellation" step). Fails closed after that.
+MAX_EXTRA_CONFIRMS = 2
 
 
 def build(checkpointer=None, *, dependencies: Dependencies | None = None):
@@ -240,10 +246,20 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
     @protected
     def verification(s):
         d.update(s["request_id"], {"state": "verifying"})
+        # Some sites ask for a second confirmation after "Yes, cancel". Remember the page the
+        # confirm click led to, so a failed check can go back there instead of failing at once.
+        url = getattr(browser, "current_url", None)
+        here = url() if callable(url) else url
         browser.open(d.billing_url)
         browser.reload()
         evidence = d.guard.check(browser.observe())
         if d.renewal_is_off(evidence) is not True:
+            rounds = s.get("confirm_rounds", 0)
+            if here and rounds < MAX_EXTRA_CONFIRMS:
+                browser.open(here)
+                emit(s, "step", {"message": "Renewal still on after the confirm click; checking the page for another confirmation."})
+                return {"route": "observe", "state": "running", "confirm_rounds": rounds + 1,
+                        "last_action_result": "Renewal is still on: the site may need one more confirmation on this page."}
             return finish(s, "fail", "Renewal could not be verified off.")
         receipt = {"request_id": s["request_id"], "steps_taken": s["step_no"], "verification_evidence": evidence}
         return finish(s, "pass", "Renewal verified off.", receipt)
@@ -262,5 +278,5 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
         g.add_conditional_edges(source, next_node(target))
     for name in ["policy", "execute"]:
         g.add_conditional_edges(name, lambda s: END if s.get("state") == "done" else s["route"])
-    g.add_edge("verify", END)
+    g.add_conditional_edges("verify", lambda s: END if s.get("state") == "done" else s["route"])
     return g.compile(checkpointer=checkpointer)
