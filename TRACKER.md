@@ -1,13 +1,13 @@
 # Team tracker
 
-_Updated 2026-12-13 22:46 UTC · main at `2c0aa50 Register every mock-site adapter in the runtime; resolve adapter by site name (#32)`_
+_Updated 2026-12-13 22:49 UTC · main at `bbf4db3 Find every mock gym adapter by slug or brand name; tick T016 (#40)`_
 
-**Overall: 46/68 tasks done (67%)**
+**Overall: 47/68 tasks done (69%)**
 
 | Owner | Area | Done | In review | To do |
 |---|---|---|---|---|
 | `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup, Next.js web dashboard and web chat | 22/27 | 3 | 2 |
-| `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | 8/16 | 1 | 7 |
+| `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | 9/16 | 0 | 7 |
 | `rcvgonzales` | Photon and web channels, intent parsing, tests | 11/12 | 0 | 1 |
 | `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer | 5/11 | 0 | 6 |
 | `All` | T052 (full quickstart run), T056 (rehearsal) | 0/2 | 0 | 2 |
@@ -18,12 +18,12 @@ _Updated 2026-12-13 22:46 UTC · main at `2c0aa50 Register every mock-site adapt
 |---|---|---|---|
 | [#46](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/46) | `shyam-1905` | unknown | Polish the Subzero dashboard shell (T068) |
 | [#41](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/41) | `rcvgonzales` | unknown | Plain-language final replies for every site outcome |
-| [#40](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/40) | `sumanthvelagala` | unknown | Adapter lookup finds every mock gym through the API; tick T016 |
 | [#28](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/28) | `shyam-1905` | unknown | Build dashboard chat and approval controls (T045, T066) |
 
 ## Recently merged
 
 - [#42](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/42) T023 · Preserve one TraceRoot trace across cancellation approvals (`cliu78`)
+- [#40](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/40) Adapter lookup finds every mock gym through the API; tick T016 (`sumanthvelagala`)
 - [#32](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/32) Fix: all 12 mock sites trackable and cancellable (adapter registration + name resolution) (`rcvgonzales`)
 - [#31](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/31) Demo phones guide and day-of checklist (`rcvgonzales`)
 - [#30](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/30) Post-approval page check: retry on load timing, name what changed (`rcvgonzales`)
@@ -32,7 +32,6 @@ _Updated 2026-12-13 22:46 UTC · main at `2c0aa50 Register every mock-site adapt
 - [#25](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/25) T047 T048 T067: Add dashboard activity, live browser, and replays (`shyam-1905`)
 - [#24](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/24) Mock-site variants, smol machine, live eval driver (T004, T006, T037, T038) (`sumanthvelagala`)
 - [#22](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/22) Loop: handle a second cancellation confirmation before failing verification (`sumanthvelagala`)
-- [#21](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/21) Photon listener keeps its position across restarts (`rcvgonzales`)
 
 ## Next up (not started)
 
