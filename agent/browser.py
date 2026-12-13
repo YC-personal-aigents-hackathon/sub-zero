@@ -19,3 +19,12 @@ class NotteBrowser:
         from notte_sdk import NotteClient
 
         self.client = NotteClient()  # NOTTE_API_KEY from env
+
+
+def payment_step(card, amount) -> bool:
+    """Authorize a simulated payment before executing any paid browser action.
+
+    Callers must stop on False. This is independent of policy/approval checks;
+    it neither calls the live browser nor changes subscription status.
+    """
+    return card.charge(amount)
