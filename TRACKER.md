@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-13 22:05 UTC · main at `28956f0 T058: Run and verify public Harbor comparisons with separate release scoring (#17)`_
+_Updated 2026-12-13 22:07 UTC · main at `a3f07fc Add tests guide: run single tests, what each proves, notes for eval (#18)`_
 
 **Overall: 37/68 tasks done (54%)**
 
@@ -17,12 +17,12 @@ _Updated 2026-12-13 22:05 UTC · main at `28956f0 T058: Run and verify public Ha
 | PR | Author | State | Title |
 |---|---|---|---|
 | [#21](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/21) | `rcvgonzales` | unknown | Photon listener keeps its position across restarts |
-| [#19](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/19) | `rcvgonzales` | mergeable | Channels runbook + demo script, test commands in AGENTS.md, CI workflow |
-| [#18](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/18) | `rcvgonzales` | unknown | Tests guide: how to run each test and what it proves |
+| [#19](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/19) | `rcvgonzales` | unknown | Channels runbook + demo script, test commands in AGENTS.md, CI workflow |
 
 ## Recently merged
 
 - [#20](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/20) T041 and T042 · Review failed seen cases and verify lesson reload (`cliu78`)
+- [#18](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/18) Tests guide: how to run each test and what it proves (`rcvgonzales`)
 - [#17](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/17) T058 · Reproduce the public Harbor comparison and separate held-out results (`cliu78`)
 - [#16](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/16) Browser wrapper, site adapters and IronGym mock site (T009, T010, T013, T014) (`sumanthvelagala`)
 - [#15](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/15) T032, T036: contract wording and shape tests; tick T017, T029 (`rcvgonzales`)
@@ -31,7 +31,6 @@ _Updated 2026-12-13 22:05 UTC · main at `28956f0 T058: Run and verify public Ha
 - [#12](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/12) T008 · Trace cancellation steps, blocks and cap changes safely (`cliu78`)
 - [#11](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/11) T035: outbound channel router (`rcvgonzales`)
 - [#10](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/10) T034: track flow (create subscriptions from chat) (`rcvgonzales`)
-- [#9](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/9) Photon: screenshots as links, attachments opt-in (`rcvgonzales`)
 
 ## Next up (not started)
 
