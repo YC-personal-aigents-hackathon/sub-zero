@@ -408,3 +408,8 @@ Needs: shyam-1905 to review the loop change and decide whether api/runtime shoul
 ### 2026-12-13 | shyam-1905 | #51 | MITIGATED
 What: Lowered the default loop action limit from 40 to 16 so a non-converging run ends safely before the three-minute demo target. Hitting the limit keeps the outcome `fail` with renewal unverified; it never reports a pass. Per-run overrides are unchanged. The cause of model wandering remains open in issue #51.
 Files: `agent/loop.py`.
+
+### 2026-12-13 | shyam-1905 | #54 | DONE
+What: Recognized the dashboard's “What is my status?” shortcut and return a readable summary of the requesting user's tracked subscriptions, with service-specific filtering and a helpful empty state. The chat reply excludes ledger IDs and action history.
+Files: `agent/intent.py`, `agent/api.py`, `tests/unit/test_intent.py`, `tests/contract/test_api.py`.
+Tests: `PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run pytest -q tests/unit/test_intent.py tests/contract/test_api.py` (42 passed).
