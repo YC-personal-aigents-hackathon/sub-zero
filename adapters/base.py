@@ -202,5 +202,25 @@ def register(adapter: SiteAdapter) -> SiteAdapter:
     return adapter
 
 
+def _key(name: str) -> str:
+    """Same normalisation as agent/track.py adapter_for(): lowercase, letters and digits only."""
+    return re.sub(r"[^a-z0-9]+", "", (name or "").lower())
+
+
+def alias(name: str, adapter: SiteAdapter) -> None:
+    """Also find `adapter` under another name, e.g. the brand "FlexFit Studios" -> flexfit."""
+    REGISTRY.setdefault(_key(name), adapter)
+
+
 def get(name: str) -> SiteAdapter:
-    return REGISTRY[name]
+    """Adapter by name. Accepts the slug ("zenflow") or the brand as a user types it
+    ("ZenFlow Yoga" -> "zenflowyoga"). Loads the mock-gym adapters on first miss, so callers
+    that only imported one adapter module (agent/runtime.py) still find every site."""
+    for key in (name, _key(name)):
+        if key in REGISTRY:
+            return REGISTRY[key]
+    import adapters.mockgyms  # noqa: F401  (registers every mock gym + brand aliases)
+    for key in (name, _key(name)):
+        if key in REGISTRY:
+            return REGISTRY[key]
+    raise KeyError(f"no site adapter for {name!r}")

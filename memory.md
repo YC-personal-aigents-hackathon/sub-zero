@@ -299,6 +299,9 @@ What: Sites with a second confirmation ("Yes, cancel" -> "Confirm cancellation")
 Files: `agent/loop.py`, `tests/integration/test_loop_double_confirm.py`.
 Tests: full suite 294 passed; new tests cover two-step confirm (pass), one-step (unchanged), and renewal never off (fail after 1 + 2 clicks).
 
+### 2026-12-13 | rcvgonzales | demo phones | DONE
+What: `channels/DEMO_PHONES.md`: how a phone gets onto the demo (sign-up box or Photon dashboard, then it texts the Photon number once), a read-only snippet to list pairings and opt-in state before going on stage (verified live: the iMessage line and the WhatsApp line each show one paired phone, `opt-in: received`), known limits, and a day-of checklist.
+Files: `channels/DEMO_PHONES.md`.
 ### 2026-12-13 | rcvgonzales | "page changed" flake | CHANGED
 What: Investigated the one `stopped_safely` ("page changed") after approval that passed on re-run. After approval the loop opens a fresh browser and requires its observation to EQUAL the approved one exactly (URL, markers, every element id/label/state, page text). That is a good safety property (the click cannot hit a different button than the approved one) but a page still loading looks "changed". Could not reproduce without live keys, so: (1) `refresh` now reloads and re-observes up to `Dependencies.refresh_retries` (default 2) times before giving up; the match must still be exact, so nothing is weakened; (2) on a real mismatch it emits a step event `page_changed_in` listing WHICH sections differ (`url_title`, `markers`, `elements`, `page_text`), names only, never content, so the next occurrence is diagnosable from the events table.
 Files: `agent/loop.py` (`refresh`, `changed_sections`, `refresh_retries`), `tests/integration/test_refresh_stability.py`.
@@ -328,6 +331,16 @@ Needs (cliu78): use `adapters.live.execute` for the T043 v1/v2 runs so the befor
 What: The smol stretch harness now uses the shared CredentialGuard, which includes every `VAULT_*` value and configured service keys. Smol CLI and provider errors log only their type and exit code, so exception text cannot echo credentials.
 Files: `infra/smol/agent_run.py`, `infra/smol/guest_check.py`, `infra/smol/spike.py`, `memory.md`.
 Tests: `pytest tests/unit/test_credential_leak.py tests/integration/test_mocksite_variants.py`.
+
+### 2026-12-13 | rcvgonzales | track + runtime on all 12 mock sites | CHANGED
+What: Two bugs that only show once more than IronGym exists. (1) `agent/runtime.py` imported only `adapters.irongym`, so the other 11 sites' adapters were never registered and tracking or cancelling any of them would fail ("no site adapter"); it now also imports `adapters.mockgyms`, which registers every variant. (2) `track.adapter_for` squashed what the user typed, so "FlexFit Studios", "ZenFlow Yoga" and "Summit Fitness" mapped to adapters that do not exist; it now resolves by site name, slug or slug prefix against `mocksites.variants.SITES`.
+Files: `agent/track.py`, `agent/runtime.py` (1 line, shyam-1905's), `tests/unit/test_track.py` (every site, by real name, upper case, slug).
+Gotchas: A new variant in `mocksites/variants.py` is picked up automatically by both. Live site list: https://subzero-mocksites.onrender.com/ (1 baseline, 8 seen, 3 held-out).
+
+### 2026-12-13 | codex | PR32 review | FIXED
+What: The review found prefix matching could treat an unknown name like "IronGym Plus" as IronGym, and tracking a known site by its slug and then its display name could create duplicate rows. Known display names and slugs now store one canonical site name; unknown names no longer fuzzy-match a known adapter.
+Files: `agent/track.py`, `tests/unit/test_track.py`.
+Tests: `uv run pytest -q tests/unit/test_track.py tests/contract/test_api.py` (18 passed).
 ### 2026-12-13 | shyam-1905 | T047 T048 T067 | DONE
 What: Added the activity timeline with a 50-row initial read and Supabase Realtime inserts. Refusals show the rule and reason. The live browser uses the most recent HTTPS viewer URL, shows the current step, and hides when that request finishes. Past runs show the service, start time, result, and available HTTPS replay links.
 Files: `dashboard/components/Timeline.tsx`, `dashboard/components/LiveView.tsx`, `dashboard/components/Replays.tsx`, `dashboard/lib/format.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
@@ -338,6 +351,22 @@ What: The dashboard lists tracked subscriptions from GET /ledger with a monthly 
 Files: `dashboard/components/LedgerTable.tsx`, `dashboard/lib/realtime.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
 Interface: `useRealtimeTable(table, onChange)` calls back with the Supabase change payload for inserts, updates, and deletes on the named public table.
 Gotchas: The live agent allows port 3000 by default. Set the agent's `DASHBOARD_ORIGIN` to the dashboard origin when using a different port. The ledger branch's dev server uses 3002.
+
+### 2026-12-13 | shyam-1905 | T068 | DONE
+What: Polished the responsive dashboard shell, added a 15-second agent health check, and documented local startup, Supabase Realtime, and Vercel setup with an anon-only dashboard environment.
+Files: `dashboard/app/page.tsx`, `dashboard/app/layout.tsx`, `dashboard/app/globals.css`, `dashboard/app/icon.svg`, `dashboard/components/AgentStatus.tsx`, `dashboard/README.md`, `dashboard/.env.example`, `specs/001-cancel-subscription-agent/tasks.md`.
+Verification: Build and lint passed after rebasing onto main with ledger and activity merged. The three companion PRs passed together in a temporary preview with live GET-only API checks, keyboard focus, and no axe violations at 360px, 900px, and 1280px. A local approval fixture passed at 360px.
+Gotchas: The live API allowed origin port 3000. Browser testing on 3004 used a test-only CORS override. Chat PR #28 remained open at the end of the 25-minute wait. The public Vercel deployment is pending.
+### 2026-12-13 14:45 | sumanthvelagala | T016, adapter lookup | DONE
+What: Verification in the real API flow is code-only: `agent/runtime.py` -> `adapter.loop_parts()` -> loop `verify` step reloads billing and calls the adapter's `renewal_is_off` (marker `renewal-state = renewal: off` and no `renewal-date`); pass writes the receipt and sets the subscription `cancelled` in `agent/api.py`, fail leaves it `active`. Built by shyam-1905 (`agent/verify.py`, loop verify step) plus our adapters. Note: `verify.verify_cancellation()` is currently only called in tests; the live path is the loop's verify step. Fixed two gaps that broke every gym except IronGym through the API: `adapters.base.get()` now loads all mock-gym adapters on first miss (runtime.py imports only irongym), and each gym is also registered under its brand as `agent/track.py adapter_for()` normalises it ("ZenFlow Yoga" -> `zenflowyoga` -> zenflow; same for "FlexFit Studios", "Summit Fitness"). Unknown services raise `KeyError("no site adapter ...")`.
+Files: `adapters/base.py`, `adapters/mockgyms.py`, `tests/unit/test_adapter_lookup.py`.
+Tests: full suite 329 passed.
+### 2026-12-13 14:34 | cliu78 | T023 | DONE
+What: Each new cancellation starts one TraceRoot trace. The API stores the hosted link at insertion. Approval replies from either channel continue under the same root after a LangGraph interrupt, even on a different worker.
+Files: agent/api.py, agent/loop.py, agent/trace.py, tests/contract/test_request_trace.py, .env.example, AGENTS.md, specs/001-cancel-subscription-agent/tasks.md.
+Interface: Set TRACEROOT_PROJECT_ID to the ID from the hosted dashboard URL to enable trace_url in the ledger, request view and replays. Only the W3C traceparent is checkpointed. No schema change.
+Tests: 328 passed in the offline suite. Added another multi-approval case and all 30 focused trace and API tests passed. Used an in-memory exporter and checkpointer.
+Gotchas: Waiting for a human has no deadline. Each active turn closes its span, so use ledger timestamps for total elapsed time. Disabled or unconfigured tracing leaves the link empty. Notte recording links remain separate.
 
 ### 2026-12-13 14:55 | sumanthvelagala | #39 adapter half | CHANGED
 What: For offers, `adapter.resolve()` now returns `amount` = the page's own price (from `data-testid=offer-price`, was None) and `offer_id` = a stable UUID (uuid5 of run id, site, page path, price text; was "irongym:$30.00/mo", not a valid `offers.id`). Same offer in the fresh browser after approval -> same id; another request or a changed price -> a different id, so old approvals never match. `loop_parts(run_id)` binds the run id into resolve.
