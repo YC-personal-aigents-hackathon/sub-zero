@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-13 23:56 UTC · main at `9f4cb86 Approval screenshot: save, serve, link in Photon approval (fixes #44) (#57)`_
+_Updated 2026-12-13 23:56 UTC · main at `badb62c Render: redeploy mock sites only when mocksites/ changes (#62)`_
 
 **Overall: 53/68 tasks done (77%)**
 
@@ -20,10 +20,10 @@ _Updated 2026-12-13 23:56 UTC · main at `9f4cb86 Approval screenshot: save, ser
 | [#65](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/65) | `shyam-1905` | unknown | Store subscription logins in the Notte vault |
 | [#64](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/64) | `shyam-1905` | unknown | Save replay links for completed cancellation runs |
 | [#63](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/63) | `shyam-1905` | unknown | Charge the virtual card before paid browser actions |
-| [#62](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/62) | `shyam-1905` | unknown | Render: redeploy mock sites only when mocksites/ changes |
 
 ## Recently merged
 
+- [#62](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/62) Render: redeploy mock sites only when mocksites/ changes (`shyam-1905`)
 - [#61](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/61) Speed: low reasoning effort, per-user locks, timing logs (`rcvgonzales`)
 - [#60](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/60) Deals intent: chat can search the web for deals (Groupon, ClassPass, promos) (`shyam-1905`)
 - [#59](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/59) Phone feedback: Track by name only, instant ack, longer timeout (`rcvgonzales`)
@@ -33,7 +33,6 @@ _Updated 2026-12-13 23:56 UTC · main at `9f4cb86 Approval screenshot: save, ser
 - [#55](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/55) Status shortcut: accept 'What is my status?' (#54) (`shyam-1905`)
 - [#52](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/52) Cap the loop at 16 steps (#51) (`shyam-1905`)
 - [#50](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/50) Match the dashboard to the Figma design (`shyam-1905`)
-- [#49](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/49) Playbooks: save verified runs, replay them through policy (T049 T050 T051) (`sumanthvelagala`)
 
 ## Next up (not started)
 
