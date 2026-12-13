@@ -8,6 +8,9 @@ def test_deal_questions_parse_as_deals_not_cancel():
     marketplace = intent._rule_parse("find me cheaper gym alternatives on groupon")
     assert marketplace.name == "deals" and marketplace.service is None
     assert intent._rule_parse("deals for IronGym on Groupon").service == "IronGym"
+    classpass = intent._rule_parse("find me cheaper gym alternatives on ClassPass")
+    assert classpass.name == "deals" and classpass.service is None
+    assert intent._rule_parse("Any deals for IronGym on ClassPass").service == "IronGym"
     assert intent._rule_parse("Cancel IronGym").name == "cancel"
 
 

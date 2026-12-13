@@ -121,9 +121,9 @@ def _rule_parse(text: str) -> Optional[Intent]:
     if re.match(r"\s*(?:status|my status|what(?:'?s| is) my status|my subscriptions|list|show)\s*[.!?]*\s*$", t, re.I):
         return Intent("status")
     if re.search(r"\b(?:deals?|coupons?|discounts?|promos?|promotions?|cheaper|groupon|alternatives?)\b", t, re.I):
-        # Groupon is a marketplace/source, not necessarily the subscription being compared.
+        # Groupon and ClassPass can be marketplaces/sources, not the subscription being compared.
         # Remove a trailing marketplace phrase so "deals for IronGym on Groupon" keeps IronGym.
-        target_text = re.sub(r"\s+(?:on|via)\s+Groupon\s*[.!?]*\s*$", "", t, flags=re.I)
+        target_text = re.sub(r"\s+(?:on|via|from)\s+(?:Groupon|ClassPass)\s*[.!?]*\s*$", "", t, flags=re.I)
         m = re.search(rf"\b(?:for|on|at|from)\s+{_NAME}\s*[.!?]*\s*$", target_text, re.I)
         return Intent("deals", service=_clean_service(m.group(1)) if m else None)
     return None
