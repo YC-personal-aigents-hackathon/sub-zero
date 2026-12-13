@@ -346,6 +346,12 @@ What: Added the activity timeline with a 50-row initial read and Supabase Realti
 Files: `dashboard/components/Timeline.tsx`, `dashboard/components/LiveView.tsx`, `dashboard/components/Replays.tsx`, `dashboard/lib/format.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
 Gotchas: The live anon schema has both URL columns, but the two finished rows checked had neither URL saved. T048's agent-side URL writes are pending. The agent also needs to emit a new `viewer_url` when it opens a fresh session after approval.
 
+### 2026-12-13 | shyam-1905 | T045, T066 | DONE
+What: Web chat keeps the conversation in the browser tab, shows progress while the agent works, and shares pending approvals and decision replies with the approval panel. The panel uses the ledger for pricing and cap, shows a screenshot when available, and asks for a typed amount before sending a cap change.
+Files: `dashboard/components/ChatPanel.tsx`, `dashboard/components/ApprovalCard.tsx`, `dashboard/lib/pending.ts`, `dashboard/lib/api.ts`.
+Tests: Dashboard build and lint passed. Browser fixtures covered Enter, reload, web approval, a Photon approval with its own ledger row, and an over-cap reply. The anon approval read succeeded against Supabase.
+Gotchas: The initial migration publishes events and cancel requests, so the approval panel also refreshes from those signals. Both components fit at 360px. The surrounding dashboard scaffold still needs its mobile layout.
+
 ### 2026-12-13 | shyam-1905 | T046 | DONE
 What: The dashboard lists tracked subscriptions from GET /ledger with a monthly price bar, a hard-cap tick, and the exact amount over the cap. Native disclosures show up to eight recent policy decisions per subscription. The list reloads on subscription changes and window focus, with retry and empty states.
 Files: `dashboard/components/LedgerTable.tsx`, `dashboard/lib/realtime.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
@@ -382,6 +388,11 @@ Gotchas: Waiting for a human has no deadline. Each active turn closes its span, 
 ## 2026-12-13 rcvgonzales: call-only phone number wired (answers review on #41)
 - Built: `SiteAdapter.phone_from(obs)` (pure: tel: link, else phone-shaped text), `phone_finder` (one vault-logged-in browser, opens `route_url`, closes), `loop_parts` passes `find_phone` only for sites with no online route. `Dependencies.find_phone` in agent/loop.py (small edit, Shyam's file): called once at step 0; failure means no number, still `stopped_safely`. `MockGymAdapter.route_url` = /{slug}/cancel/route (Sumanth's file, 1 line).
 - Test: tests/contract/test_call_only_phone.py goes through POST /chat. Chat and email sites are unchanged (no finder).
+
+### 2026-12-13 14:55 | sumanthvelagala | #39 adapter half | CHANGED
+What: For offers, `adapter.resolve()` now returns `amount` = the page's own price (from `data-testid=offer-price`, was None) and `offer_id` = a stable UUID (uuid5 of run id, site, page path, price text; was "irongym:$30.00/mo", not a valid `offers.id`). Same offer in the fresh browser after approval -> same id; another request or a changed price -> a different id, so old approvals never match. `loop_parts(run_id)` binds the run id into resolve.
+Files: `adapters/base.py`, `tests/unit/test_offer_facts.py`.
+Needs (shyam-1905, #39 API half): in `agent/api.py` prepare(), use `action.offer_id` as `offers.id` and in the scope `offer:<id>` instead of `uuid4()`, and store `action.amount` (now the DOM price) as `offers.price`; write the approval row's `amount` so P2's `_approved(..., amount)` matches.
 
 ### 2026-12-13 16:10 | sumanthvelagala | T049 T050 T051 | DONE
 What: Playbooks. A verified run (outcome pass) is saved per adapter as ordered steps `{instruction: "click <el>", expect_text: "<element label>", role}`; values keep `{{vault:...}}` placeholders and a playbook containing any known credential is refused. On replay the loop asks the playbook for the next step before calling the model: it replays only when the current page shows exactly one element with that label (and role), using that element's FRESH id; on the first mismatch, a policy block, a failed action or when steps run out it hands over to the model for the rest of the run (event `step` `{"playbook": "fallback", "at_step": n}`). Replayed actions go through `policy.check`, P2/P3 approval, the fresh-session refresh and code verification unchanged; ActionLog rows carry `source: "playbook"`.
