@@ -288,3 +288,9 @@ Gotchas: approval text shows the model's raw instruction ("click B2") instead of
 ### 2026-12-13 | rcvgonzales | T031 | CHANGED
 What: The Photon listener stores the cursor and retry replies atomically in `.photon_cursor` (or `PHOTON_CURSOR_FILE`). Failed outbound replies survive process restarts and retry without invoking the agent again; persisted reply files are private to the user.
 Files: `channels/photon.py`, `tests/unit/test_channels.py`, `.gitignore`.
+
+### 2026-12-13 | shyam-1905 | T045, T066 | DONE
+What: Web chat keeps the conversation in the browser tab, shows progress while the agent works, and shares pending approvals and decision replies with the approval panel. The panel uses the ledger for pricing and cap, shows a screenshot when available, and asks for a typed amount before sending a cap change.
+Files: `dashboard/components/ChatPanel.tsx`, `dashboard/components/ApprovalCard.tsx`, `dashboard/lib/pending.ts`, `dashboard/lib/api.ts`.
+Tests: Dashboard build and lint passed. Browser fixtures covered Enter, reload, web approval, a Photon approval with its own ledger row, and an over-cap reply. The anon approval read succeeded against Supabase.
+Gotchas: The initial migration publishes events and cancel requests, so the approval panel also refreshes from those signals. Both components fit at 360px. The surrounding dashboard scaffold still needs its mobile layout.
