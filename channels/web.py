@@ -109,6 +109,8 @@ def web_chat(body: ChatIn, authorization: Optional[str] = Header(default=None)) 
         raise HTTPException(status_code=413, detail=f"message too long (max {MAX_TEXT} characters)")
     try:
         return chat_fn(CHANNEL, user_id, body.text)
+    except HTTPException:
+        raise  # the agent's own 400/404/409 are the real answer
     except Exception:
         raise HTTPException(status_code=502, detail="agent unavailable")
 
