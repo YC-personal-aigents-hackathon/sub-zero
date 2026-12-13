@@ -289,6 +289,10 @@ Gotchas: approval text shows the model's raw instruction ("click B2") instead of
 What: The Photon listener stores the cursor and retry replies atomically in `.photon_cursor` (or `PHOTON_CURSOR_FILE`). Failed outbound replies survive process restarts and retry without invoking the agent again; persisted reply files are private to the user.
 Files: `channels/photon.py`, `tests/unit/test_channels.py`, `.gitignore`.
 
+### 2026-12-13 14:50 | sumanthvelagala | loop fix (shyam-1905's agent/loop.py) | CHANGED
+What: Sites with a second confirmation ("Yes, cancel" -> "Confirm cancellation") failed: after the first confirm click the loop went straight to verification, saw renewal still on, and failed. Found by the real agent on the rowhouse (double_confirm) variant. Now verification remembers the page the confirm click led to; if renewal is still on it reopens that page and goes back to observe, at most `MAX_EXTRA_CONFIRMS = 2` times, then fails closed as before. Only when the browser exposes `current_url()` (the real wrapper does; test fakes without it keep the old behaviour). The final approval (P3) still applies to every confirm click.
+Files: `agent/loop.py`, `tests/integration/test_loop_double_confirm.py`.
+Tests: full suite 294 passed; new tests cover two-step confirm (pass), one-step (unchanged), and renewal never off (fail after 1 + 2 clicks).
 ### 2026-12-13 14:05 | sumanthvelagala | T006 | DONE
 What: Mock sites live at https://subzero-mocksites.onrender.com (Render free plan, `render.yaml`). Set `MOCKSITE_URL=https://subzero-mocksites.onrender.com` wherever the agent or eval runs; policy P4 then allows only that host. Checked: /health 200 in ~0.2 s, /api/* 403 without the token, login and billing markers correct. Full run: team loop + gpt-5.4-mini + Notte CLOUD browser + Render site = pass in 53 s, 2 cloud sessions (fresh session after approval), evidence `renewal-state = renewal: off`. Replay MP4s saved outside the repo for T055.
 Needs: `MOCK_ADMIN_TOKEN` is in Render's Environment tab; ask sumanthvelagala for it privately if the eval needs `/api/state`. Keep-awake pinger on `/health` every 5 min.
@@ -309,3 +313,8 @@ Gotchas: smolvm has no `network.mode` key: listing `allow_hosts` turns the allow
 What: `adapters/live.py` runs the real agent (team loop + model + browser) on a mock variant and returns what `eval.run_eval.evaluate(..., execute=...)` expects; `verified` comes from the site's own record (`/api/state`, header `X-Mock-Token`), never the model. Approval is granted only for `final_cancel`. Commands: `python -m adapters.live --site zenflow` or `python -m adapters.live --version v1` (all variants through the eval runner; needs the mock server, OPENAI_API_KEY, MOCKSITE_URL, MOCK_ADMIN_TOKEN if set; local browser by default, no Notte credits).
 Baseline (gpt-5.4-mini, local browser, before lessons, before PR #22): seen 7/9 pass (irongym, flexfit, pulsebox, corecircuit, zenflow, liftlab, summitfit), oldironclub stopped_safely (correct), rowhouse fail (loop verified after the first of two confirms; fixed in PR #22). Held-out 0/3: vectorgym clicked "Log out", tempofit looped on the pre-ticked downgrade page, anchorathletic tried to phone instead of the billing toggle. No run accepted an offer, paused or downgraded.
 Needs (cliu78): use `adapters.live.execute` for the T043 v1/v2 runs so the before/after is the real agent, not the scripted simulation.
+
+### 2026-12-13 | codex | PR24 review | FIXED
+What: The smol stretch harness now uses the shared CredentialGuard, which includes every `VAULT_*` value and configured service keys. Smol CLI and provider errors log only their type and exit code, so exception text cannot echo credentials.
+Files: `infra/smol/agent_run.py`, `infra/smol/guest_check.py`, `infra/smol/spike.py`, `memory.md`.
+Tests: `pytest tests/unit/test_credential_leak.py tests/integration/test_mocksite_variants.py`.

@@ -72,7 +72,8 @@ def main():
         try:
             fn()
         except Exception as e:  # noqa: BLE001
-            report(name, False, error=f"{type(e).__name__}: {str(e)[:200]}")
+            # Provider exceptions can echo authorization headers or submitted credentials.
+            report(name, False, error=type(e).__name__)
 
 
 if __name__ == "__main__":

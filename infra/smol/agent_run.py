@@ -18,7 +18,7 @@ def factory():
 deps = loop.Dependencies(browser_factory=factory, model=loop.openai_model, model_name="gpt-5.4-mini",
     record=lambda r, row: records.append(row), event=lambda *x: None, update=lambda *x: None,
     prepare_approval=lambda *x: None, tracer=SimpleNamespace(step=lambda *x, **k: None, block=lambda *x: None),
-    guard=loop.CredentialGuard(known_values=(os.environ["VAULT_PASSWORD"], os.environ["OPENAI_API_KEY"], os.environ["NOTTE_API_KEY"])),
+    guard=loop.CredentialGuard(),
     approved_rows=lambda r: approved, max_steps=25, **parts)
 g = loop.build(InMemorySaver(), dependencies=deps)
 cfg = {"configurable": {"thread_id": run}, "recursion_limit": 300}

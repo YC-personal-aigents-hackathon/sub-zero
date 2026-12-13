@@ -61,7 +61,7 @@ def smol(*args, check=True, timeout=600, capture=True):
     cmd = ["smolvm", "machine", *args]
     r = subprocess.run(cmd, text=True, capture_output=capture, timeout=timeout)
     if check and r.returncode != 0:
-        raise RuntimeError(f"{' '.join(cmd[:3])} failed rc={r.returncode}: {(r.stderr or '')[-600:]}")
+        raise RuntimeError(f"{' '.join(cmd[:3])} failed rc={r.returncode}")
     return r
 
 
@@ -171,7 +171,7 @@ def main():
         if a.stretch:
             run_agent_cancel(name, results)
     except Exception as e:  # noqa: BLE001
-        results["spike_error"] = (False, str(e)[:600])
+        results["spike_error"] = (False, type(e).__name__)
     finally:
         if not a.keep:
             smol("stop", "--name", name, check=False, timeout=120)
