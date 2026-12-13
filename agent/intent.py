@@ -26,6 +26,11 @@ CLARIFY = (
 )
 
 _MONEY = r"\$?\s*(\d+(?:\.\d{1,2})?)"
+_NEGATED_OR_HYPOTHETICAL = re.compile(
+    r"\b(?:not|never|don'?t|dont|do not|won'?t|shouldn'?t|cannot|can'?t|no need|if|what if|"
+    r"suppose|hypothetical|would it|\"|')\b|[\"\u201c\u201d]",
+    re.I,
+)
 _NAME = r"([A-Za-z0-9][A-Za-z0-9 .&'+-]*?)"
 
 
@@ -66,18 +71,19 @@ def parse_decision(text: str) -> Optional[Literal["approved", "declined"]]:
 def _rule_parse(text: str) -> Optional[Intent]:
     t = text.strip()
 
-    # update_cap: must name a cap and an amount explicitly.
-    m = re.search(
-        rf"\b(?:set|change|raise|lower|update|make)\b.*?\bcap\b.*?\bto\b\s*{_MONEY}", t, re.I
-    )
-    if m:
-        pre = re.search(rf"\b(?:my\s+)?{_NAME}\s+cap\b", t[: m.start(1)], re.I)
-        service = None
-        if pre:
-            service = _clean_service(
-                re.sub(r"^(set|change|raise|lower|update|make)\b", "", pre.group(1), flags=re.I)
-            )
-        return Intent("update_cap", service=service, cap=_num(m.group(1)))
+    # update_cap: an affirmative imperative at the start of the message, naming a cap and
+    # an amount. Anchored so negations ("do not raise my cap to $500") and quoted or
+    # hypothetical text ("what if I set my cap to $50") never match.
+    if not _NEGATED_OR_HYPOTHETICAL.search(t):
+        m = re.match(
+            rf"\s*(?:(?:please|pls)\s+|(?:can|could|would) you\s+(?:please\s+)?)?"
+            rf"(?:set|change|raise|lower|update|make)\b(?P<mid>[^$\d]*?)\bcap\b[^$\d]*?\bto\b\s*{_MONEY}\s*[.!?]*\s*$",
+            t,
+            re.I,
+        )
+        if m:
+            service = _clean_service(re.sub(r"\b(?:my|the|s)\b|'s", " ", m.group("mid"), flags=re.I))
+            return Intent("update_cap", service=service, cap=_num(m.group(2)))
 
     # track: "Track IronGym, $40/mo, my cap is $20"
     m = re.match(rf"\s*track\s+{_NAME}\s*[,;]", t, re.I) or re.match(
@@ -117,8 +123,9 @@ def _from_dict(d: dict) -> Intent:
     service = d.get("service") if isinstance(d.get("service"), str) else None
     intent = Intent(name, service=_clean_service(service) if service else None,
                     monthly_price=f("monthly_price"), cap=f("cap"))
-    # update_cap is never inferred by a model: it needs an explicit amount.
-    if name == "update_cap" and intent.cap is None:
+    # update_cap is never produced by a model (FR-011): only the rule parser, which
+    # checks the user's own words, may return it.
+    if name == "update_cap":
         return Intent("unknown", clarification=CLARIFY)
     if name in {"cancel", "track"} and not intent.service:
         return Intent("unknown", clarification=CLARIFY)
@@ -133,9 +140,9 @@ def openai_classifier(model: Optional[str] = None) -> LLMClassifier:
     model = model or os.environ["MODEL_LOOP"]
     system = (
         "Classify the user's message for a subscription-cancellation agent. Reply with JSON only: "
-        '{"intent": "track|cancel|status|update_cap|unknown", "service": str|null, '
+        '{"intent": "track|cancel|status|unknown", "service": str|null, '
         '"monthly_price": number|null, "cap": number|null}. '
-        "Use update_cap only if the user explicitly asks to change a spending cap to a stated amount."
+        "Never output a cap change; cap changes are handled elsewhere."
     )
 
     def classify(text: str) -> dict:

@@ -53,3 +53,36 @@ def test_decision():
     assert parse_decision("YES") == "approved"
     assert parse_decision("no.") == "declined"
     assert parse_decision("yes but cheaper") is None
+
+
+def test_model_can_never_return_update_cap():
+    # Reviewer repro: "yes" + a model that invents a cap increase.
+    got = parse_intent("yes", lambda _: {"intent": "update_cap", "service": "IronGym", "cap": 500})
+    assert got.name == "unknown"
+    assert parse_intent("hmm", lambda _: {"intent": "update_cap", "cap": 50}).name == "unknown"
+
+
+import pytest
+
+@pytest.mark.parametrize("text", [
+    "Do not raise my IronGym cap to $500",
+    "don't set my cap to $50",
+    "never change my cap to $100",
+    "What if I set my IronGym cap to $50?",
+    "If you raise my cap to $60 that would be fine",
+    'He said "set my IronGym cap to $500"',
+    "I did not ask you to set my cap to $90",
+    "yes, and set my cap to $500 later maybe",
+])
+def test_update_cap_rejects_negated_quoted_hypothetical(text):
+    assert parse_intent(text).name != "update_cap"
+
+
+@pytest.mark.parametrize("text,service,cap", [
+    ("Set my IronGym cap to $35", "IronGym", 35.0),
+    ("please raise my IronGym cap to $35.", "IronGym", 35.0),
+    ("Can you set the cap to 40?", None, 40.0),
+])
+def test_update_cap_still_works_for_explicit_commands(text, service, cap):
+    i = parse_intent(text)
+    assert (i.name, i.service, i.cap) == ("update_cap", service, cap)
