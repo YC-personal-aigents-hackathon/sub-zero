@@ -78,3 +78,23 @@ What: Ran `npx -y traceroot-cli@0.10.0 setup --project 81a34196-e79d-4f35-987b-b
 Files: `agent/trace.py`, `agent/api.py`, `.env.example`, `.claude/skills/traceroot-instrument-repo/`.
 Needs: Each teammate gets the TraceRoot key privately and sets `TRACEROOT_API_KEY` and `TRACEROOT_HOST_URL=https://app.traceroot.ai` in `.env`. Load `.env` with `load_dotenv()` before use. Run tests with `TRACEROOT_ENABLED=false`.
 Gotchas: `.traceroot/` is self-gitignored (holds the key). Still to do: Photon project, then wrap `/chat` in an outer `@observe` span once it exists.
+
+### 2026-12-13 13:16 | shyam-1905 | T001 | DONE
+What: Verified every directory in plan.md and existing Python package initializers. Added tracked placeholders for the dashboard, seen/held-out mock variants, and integration/contract tests. Static fixture and empty test directories do not need Python initializers.
+Files: dashboard/.gitkeep, mocksites/variants/{seen,heldout}/.gitkeep, tests/{integration,contract}/.gitkeep, specs/001-cancel-subscription-agent/tasks.md.
+Gotchas: Existing supabase/migrations and infra/smol retained.
+
+### 2026-12-13 13:16 | shyam-1905 | T003 | DONE
+What: Confirmed unchanged config.get(name, default) loads model names, service keys, SUPABASE_DB_URL and MOCKSITE_URL using dummy environment values; checked missing-value failure and default behavior. MOCKSITE_URL already exists in .env.example, so no config change was needed.
+Files: specs/001-cancel-subscription-agent/tasks.md (verification tick only).
+Gotchas: Config CLI checks only its REQUIRED key list; models, DB URL and mock-site URL must also be configured. Checks disabled dotenv loading; no .env or live service access.
+
+### 2026-12-13 13:16 | shyam-1905 | T057 | DONE
+What: Replaced the blank constitution with P1-P5, code-owned policy/verification/ledger changes, hard cap, indefinite approval, fresh-session checks, credential isolation and verified completion.
+Files: .specify/memory/constitution.md, specs/001-cancel-subscription-agent/tasks.md.
+Gotchas: AGENTS.md and plan.md still describe the constitution as blank; those files are outside this task's edit allowlist. Settled decisions and interfaces are unchanged.
+
+### 2026-12-13 13:16 | shyam-1905 | T060 | DONE
+What: Added README with project description, tool roles, quickstart, team table, TraceRoot badge and BuilderBase submission checklist due 17:00 PST. Bench scores remain TODO. Python 3.12 validation: all 21 existing tests pass with TRACEROOT_ENABLED=false and PYTHON_DOTENV_DISABLED=1; directory/config checks pass.
+Files: README.md, specs/001-cancel-subscription-agent/tasks.md.
+Gotchas: Checked https://traceroot.ai/docs and its full documentation: no README badge format found, so used a standard Shields.io TraceRoot badge linking to the docs. BuilderBase submission and benchmark execution are still pending; T053/T058 remain unchecked.
