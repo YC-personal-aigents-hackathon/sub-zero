@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-13 23:25 UTC · main at `14d23eb Status shortcut: accept 'What is my status?' (#54) (#55)`_
+_Updated 2026-12-13 23:28 UTC · main at `8e51c8b Dashboard: each visitor gets their own user id, approvals and ledger (#56)`_
 
 **Overall: 53/68 tasks done (77%)**
 
@@ -16,9 +16,11 @@ _Updated 2026-12-13 23:25 UTC · main at `14d23eb Status shortcut: accept 'What 
 
 | PR | Author | State | Title |
 |---|---|---|---|
+| [#57](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/57) | `rcvgonzales` | unknown | Approval screenshot: save, serve, link in Photon approval (fixes #44) |
 
 ## Recently merged
 
+- [#56](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/56) Dashboard: each visitor gets their own user id, approvals and ledger (`sumanthvelagala`)
 - [#55](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/55) Status shortcut: accept 'What is my status?' (#54) (`shyam-1905`)
 - [#52](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/52) Cap the loop at 16 steps (#51) (`shyam-1905`)
 - [#50](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/50) Match the dashboard to the Figma design (`shyam-1905`)
@@ -28,7 +30,6 @@ _Updated 2026-12-13 23:25 UTC · main at `14d23eb Status shortcut: accept 'What 
 - [#42](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/42) T023 · Preserve one TraceRoot trace across cancellation approvals (`cliu78`)
 - [#41](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/41) Plain-language final replies for every site outcome (`rcvgonzales`)
 - [#40](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/40) Adapter lookup finds every mock gym through the API; tick T016 (`sumanthvelagala`)
-- [#32](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/32) Fix: all 12 mock sites trackable and cancellable (adapter registration + name resolution) (`rcvgonzales`)
 
 ## Next up (not started)
 
