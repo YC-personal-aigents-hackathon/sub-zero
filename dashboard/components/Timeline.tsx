@@ -58,45 +58,41 @@ export default function Timeline() {
   }, []);
 
   return (
-    <section aria-labelledby="activity-heading" style={{ minWidth: 0 }}>
-      <h2 id="activity-heading" style={{ marginBottom: 8 }}>What the agent did</h2>
-      {status === "loading" && !events.length && <p className="muted" role="status">Loading activity…</p>}
+    <section className="timeline" aria-labelledby="activity-heading">
+      <header className="section-heading">
+        <p className="eyebrow">Activity</p>
+        <h2 id="activity-heading">What the agent did</h2>
+      </header>
+      {status === "loading" && !events.length && <p className="empty-inline" role="status">Loading activity…</p>}
       {status === "error" && (
-        <p className="muted" role="status">Recent activity could not load. Refresh the page to try again.</p>
+        <p className="empty-inline" role="status">Recent activity could not load. Refresh the page to try again.</p>
       )}
       {status !== "error" && disconnected && (
-        <p className="muted" role="status">Live activity is disconnected. Refresh the page if updates stop.</p>
+        <p className="empty-inline" role="status">Live activity is disconnected. Refresh the page if updates stop.</p>
       )}
       {status === "ready" && !events.length && (
-        <p className="muted">No activity yet. Start a cancellation in chat to see what the agent does.</p>
+        <p className="empty-inline">Your agent’s decisions will appear here as they happen.</p>
       )}
       {!!events.length && (
-        <ol role="list" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        <ol role="list">
           {events.map((event) => {
             const refused = event.type === "block";
             const rule = refused && (textField(event.payload, "rule_id") ?? textField(event.payload, "rule"));
             const reason = refused && (textField(event.payload, "reason") ?? textField(event.payload, "message"));
             const label = eventLabel(event);
-            const color = refused ? "var(--block)"
-              : event.type === "approval_requested" ? "var(--pending)"
-              : event.type === "done" && label === "Renewal verified off" ? "var(--ok)"
-              : "var(--ink)";
+            const state = refused ? "blocked"
+              : event.type === "approval_requested" ? "waiting"
+              : event.type === "done" && label === "Renewal verified off" ? "verified"
+              : undefined;
 
             return (
-              <li key={event.id} style={{
-                borderTop: "1px solid var(--line)",
-                borderLeft: refused ? "3px solid var(--block)" : "3px solid transparent",
-                padding: "8px 0 8px 10px",
-                overflowWrap: "anywhere",
-              }}>
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: 12 }}>
-                  <span style={{ color, fontWeight: refused ? 700 : 500 }}>{label}</span>
-                  <time className="muted" dateTime={event.created_at} style={{ fontSize: 13, whiteSpace: "nowrap" }}>
-                    {relativeTime(event.created_at, now)}
-                  </time>
+              <li key={event.id} data-state={state}>
+                <div>
+                  <strong>{label}</strong>
+                  {rule && <p className="timeline-rule">Rule {rule}</p>}
+                  {reason && <p>{reason}</p>}
                 </div>
-                {rule && <p style={{ color, fontSize: 13, fontWeight: 600 }}>Rule {rule}</p>}
-                {reason && <p style={{ color, fontSize: 14 }}>{reason}</p>}
+                <time dateTime={event.created_at}>{relativeTime(event.created_at, now)}</time>
               </li>
             );
           })}
