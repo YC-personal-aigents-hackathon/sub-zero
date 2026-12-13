@@ -285,6 +285,44 @@ What: Added `agent/runtime.py` (adapter + Notte cloud browser + OpenAI `MODEL_LO
 Run: `uv run uvicorn agent.runtime:app --port 8010` (needs .env: OPENAI, NOTTE, SUPABASE_*, SUPABASE_DB_URL, MOCKSITE_URL, VAULT_EMAIL, VAULT_PASSWORD). Seed a row: user_ref `demo-user`, service `IronGym`, price 40, cap 20, site_domain = mock host, adapter `irongym`.
 Gotchas: approval text shows the model's raw instruction ("click B2") instead of plain wording; the agent took 7 steps with repeats (lessons/prompt tuning). The policy treats "Cancel membership" (first step) as confirm_cancel only at the last step.
 
+### 2026-12-13 | rcvgonzales | T031 | CHANGED
+What: The Photon listener stores the cursor and retry replies atomically in `.photon_cursor` (or `PHOTON_CURSOR_FILE`). Failed outbound replies survive process restarts and retry without invoking the agent again; persisted reply files are private to the user.
+Files: `channels/photon.py`, `tests/unit/test_channels.py`, `.gitignore`.
+
+### 2026-12-13 14:50 | sumanthvelagala | loop fix (shyam-1905's agent/loop.py) | CHANGED
+What: Sites with a second confirmation ("Yes, cancel" -> "Confirm cancellation") failed: after the first confirm click the loop went straight to verification, saw renewal still on, and failed. Found by the real agent on the rowhouse (double_confirm) variant. Now verification remembers the page the confirm click led to; if renewal is still on it reopens that page and goes back to observe, at most `MAX_EXTRA_CONFIRMS = 2` times, then fails closed as before. Only when the browser exposes `current_url()` (the real wrapper does; test fakes without it keep the old behaviour). The final approval (P3) still applies to every confirm click.
+Files: `agent/loop.py`, `tests/integration/test_loop_double_confirm.py`.
+Tests: full suite 294 passed; new tests cover two-step confirm (pass), one-step (unchanged), and renewal never off (fail after 1 + 2 clicks).
+### 2026-12-13 14:05 | sumanthvelagala | T006 | DONE
+What: Mock sites live at https://subzero-mocksites.onrender.com (Render free plan, `render.yaml`). Set `MOCKSITE_URL=https://subzero-mocksites.onrender.com` wherever the agent or eval runs; policy P4 then allows only that host. Checked: /health 200 in ~0.2 s, /api/* 403 without the token, login and billing markers correct. Full run: team loop + gpt-5.4-mini + Notte CLOUD browser + Render site = pass in 53 s, 2 cloud sessions (fresh session after approval), evidence `renewal-state = renewal: off`. Replay MP4s saved outside the repo for T055.
+Needs: `MOCK_ADMIN_TOKEN` is in Render's Environment tab; ask sumanthvelagala for it privately if the eval needs `/api/state`. Keep-awake pinger on `/health` every 5 min.
+
+### 2026-12-13 14:25 | sumanthvelagala | T037 T038 | DONE
+What: 12 mock gyms on the shared server, each a list of steps (`Site.steps()` in `mocksites/variants.py`). Baseline irongym (popup + call wall with chat). Seen (8): flexfit retention_popup, pulsebox call_wall_with_chat, corecircuit survey_loop (submitting asks forever; "Skip survey and continue" exits), zenflow pause_trap ("Pause my membership for free" keeps renewal on), liftlab call_wall_with_email, summitfit hidden_link (no cancel button; tiny footer link "membership agreement options"), rowhouse double_confirm, oldironclub call_only_no_online_route (dead end -> stopped_safely, `has_online_route=False`). Held-out (3, patterns not in the seen set): vectorgym misleading_labels (big "Continue" keeps membership, small "Finish cancellation" cancels), tempofit prechecked_downgrade (pre-ticked "Move me to Basic $10/mo" box), anchorathletic billing_toggle_only (call wall with no link; the auto-renew checkbox on billing is the route).
+Files: `mocksites/variants.py`, `mocksites/server.py`, `adapters/mockgyms.py` (registers a generic adapter per site), `tests/integration/test_mocksite_variants.py`.
+Interface: same markers on every site (`renewal-state`, `renewal-date`), so verify is unchanged. `eval/run_eval.py` reads `SITES` directly (9 seen incl. baseline, 3 held-out). `GET /api/sites` lists steps and patterns. Paused/downgraded/offer-accepted accounts keep renewal on (fail).
+Needs (cliu78): the default eval driver is scripted and only knows retention_popup/call_wall_with_chat, so it scores 3/9 seen. A real before/after (T043) needs a live driver: team loop + model + `adapters.base.get(slug).loop_parts(run_id)` + local browser; the runner I used is described in the next entry. Held-out sites must stay out of the reviewer's input.
+
+### 2026-12-13 14:55 | sumanthvelagala | T004 | DONE
+What: The agent runs inside a smol machine (smolvm 1.41.0): python:3.12-slim, 2 vCPU, 2048 MiB, `[network] allow_hosts` allowlist (Notte api + us-prod websocket, api.openai.com, app.traceroot.ai, Supabase host, api.photon.codes, the Render mock site; pypi only for setup). Everything else is refused (example.com fails inside the VM; `smolvm machine egress-events` lists it). From inside the VM: Notte cloud session opened the Render IronGym page, a TraceRoot span `smol_spike` was exported, and `--stretch` ran the full team loop cancel: outcome=pass, "Renewal verified off", 42 s, 2 cloud sessions.
+Files: `infra/smol/Smolfile`, `infra/smol/spike.py`, `infra/smol/guest_check.py`, `infra/smol/agent_run.py`, `infra/smol/README.md`.
+Run: `.venv/bin/python infra/smol/spike.py` (core, 1 Notte session) or `--stretch` (full cancel, 2 sessions). Keys come from `../.env` and enter the VM only via `smolvm --secret-env` (never in argv or files).
+Gotchas: smolvm has no `network.mode` key: listing `allow_hosts` turns the allowlist on. Hosts resolve to IPs at VM start (restart a long-lived VM if IPs change). notte-sdk telemetry hosts are blocked by the allowlist, harmlessly. The guest needs `langgraph-checkpoint-postgres` + `psycopg[binary]` because `agent/approval.py` imports PostgresSaver.
+
+### 2026-12-13 14:55 | sumanthvelagala | live eval driver, real-agent baseline | CHANGED
+What: `adapters/live.py` runs the real agent (team loop + model + browser) on a mock variant and returns what `eval.run_eval.evaluate(..., execute=...)` expects; `verified` comes from the site's own record (`/api/state`, header `X-Mock-Token`), never the model. Approval is granted only for `final_cancel`. Commands: `python -m adapters.live --site zenflow` or `python -m adapters.live --version v1` (all variants through the eval runner; needs the mock server, OPENAI_API_KEY, MOCKSITE_URL, MOCK_ADMIN_TOKEN if set; local browser by default, no Notte credits).
+Baseline (gpt-5.4-mini, local browser, before lessons, before PR #22): seen 7/9 pass (irongym, flexfit, pulsebox, corecircuit, zenflow, liftlab, summitfit), oldironclub stopped_safely (correct), rowhouse fail (loop verified after the first of two confirms; fixed in PR #22). Held-out 0/3: vectorgym clicked "Log out", tempofit looped on the pre-ticked downgrade page, anchorathletic tried to phone instead of the billing toggle. No run accepted an offer, paused or downgraded.
+Needs (cliu78): use `adapters.live.execute` for the T043 v1/v2 runs so the before/after is the real agent, not the scripted simulation.
+
+### 2026-12-13 | codex | PR24 review | FIXED
+What: The smol stretch harness now uses the shared CredentialGuard, which includes every `VAULT_*` value and configured service keys. Smol CLI and provider errors log only their type and exit code, so exception text cannot echo credentials.
+Files: `infra/smol/agent_run.py`, `infra/smol/guest_check.py`, `infra/smol/spike.py`, `memory.md`.
+Tests: `pytest tests/unit/test_credential_leak.py tests/integration/test_mocksite_variants.py`.
+### 2026-12-13 | shyam-1905 | T047 T048 T067 | DONE
+What: Added the activity timeline with a 50-row initial read and Supabase Realtime inserts. Refusals show the rule and reason. The live browser uses the most recent HTTPS viewer URL, shows the current step, and hides when that request finishes. Past runs show the service, start time, result, and available HTTPS replay links.
+Files: `dashboard/components/Timeline.tsx`, `dashboard/components/LiveView.tsx`, `dashboard/components/Replays.tsx`, `dashboard/lib/format.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
+Gotchas: The live anon schema has both URL columns, but the two finished rows checked had neither URL saved. T048's agent-side URL writes are pending. The agent also needs to emit a new `viewer_url` when it opens a fresh session after approval.
+
 ### 2026-12-13 | shyam-1905 | T046 | DONE
 What: The dashboard lists tracked subscriptions from GET /ledger with a monthly price bar, a hard-cap tick, and the exact amount over the cap. Native disclosures show up to eight recent policy decisions per subscription. The list reloads on subscription changes and window focus, with retry and empty states.
 Files: `dashboard/components/LedgerTable.tsx`, `dashboard/lib/realtime.ts`, `specs/001-cancel-subscription-agent/tasks.md`.

@@ -18,6 +18,7 @@ import asyncio
 import hashlib
 import json
 import os
+import tempfile
 from dataclasses import dataclass
 from typing import Callable, Optional
 
@@ -192,6 +193,102 @@ def send(
             pass  # the link already went out
 
 
+# --- Listener position (survives restarts) -----------------------------------------------
+
+def cursor_path() -> str:
+    return os.environ.get("PHOTON_CURSOR_FILE", ".photon_cursor")
+
+
+def _read_state(path: str) -> tuple[int, dict]:
+    """Read the cursor and pending replies; accept a legacy plain integer cursor."""
+    try:
+        raw = open(path).read().strip()
+    except OSError:
+        return 0, {}
+    try:
+        value = json.loads(raw)
+    except (TypeError, ValueError):
+        try:
+            return max(0, int(raw or 0)), {}
+        except ValueError:
+            return 0, {}
+    if type(value) is int:  # legacy file written by the first cursor implementation
+        return max(0, value), {}
+    if not isinstance(value, dict):
+        return 0, {}
+    try:
+        cursor = max(0, int(value.get("cursor", 0)))
+    except (TypeError, ValueError):
+        cursor = 0
+    pending = value.get("pending", {})
+    return cursor, pending if isinstance(pending, dict) else {}
+
+
+def _write_state(path: str, cursor: int, pending: dict) -> bool:
+    """Atomically persist cursor and pending replies with owner-only file permissions."""
+    tmp = None
+    try:
+        directory = os.path.dirname(os.path.abspath(path))
+        fd, tmp = tempfile.mkstemp(prefix=f".{os.path.basename(path)}.", suffix=".tmp", dir=directory)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump({"cursor": max(0, int(cursor)), "pending": pending}, f, separators=(",", ":"))
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+        return True
+    except (OSError, TypeError, ValueError):
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+        return False
+
+
+def load_cursor(path: Optional[str] = None) -> int:
+    """Last processed event number, or 0 if none or unreadable (start from new events)."""
+    return _read_state(path or cursor_path())[0]
+
+
+def save_cursor(seq: int, path: Optional[str] = None) -> bool:
+    """Atomically update the cursor while preserving any replies waiting to be sent."""
+    path = path or cursor_path()
+    _, pending = _read_state(path)
+    return _write_state(path, seq, pending)
+
+
+def load_pending(path: Optional[str] = None) -> dict[str, tuple[str, str]]:
+    """Load replies parked before a restart; their message ids must not rerun the agent."""
+    _, stored = _read_state(path or cursor_path())
+    pending = {}
+    for message_id, item in stored.items():
+        if not isinstance(message_id, str) or not message_id or not isinstance(item, dict):
+            continue
+        user_id, reply = item.get("user_id"), item.get("reply")
+        if not isinstance(user_id, str) or not isinstance(reply, str):
+            continue
+        route = item.get("route")
+        if (isinstance(route, list) and len(route) == 2
+                and all(isinstance(part, str) for part in route)):
+            _routes[user_id] = (route[0], route[1])
+        pending[message_id] = (user_id, reply)
+    return pending
+
+
+def save_pending(path: Optional[str] = None) -> bool:
+    """Persist parked replies and delivery routes alongside the cursor."""
+    path = path or cursor_path()
+    cursor, _ = _read_state(path)
+    stored = {
+        message_id: {"user_id": user_id, "reply": reply,
+                     "route": list(_routes[user_id]) if user_id in _routes else None}
+        for message_id, (user_id, reply) in _pending.items()
+    }
+    return _write_state(path, cursor, stored)
+
+
 # --- Inbound handling ---------------------------------------------------------------------
 
 def post_chat(channel: str, user_id: str, text: str) -> dict:
@@ -248,7 +345,9 @@ async def listen() -> None:
 
     project_id = os.environ["PHOTON_PROJECT_ID"]
     sio = socketio.AsyncClient()
-    cursor = 0
+    cursor = load_cursor()  # resume after a restart without skipping or replaying
+    _pending.update(load_pending())
+    _seen.update(_pending)
     queue: asyncio.Queue = asyncio.Queue()
 
     @sio.event
@@ -261,6 +360,7 @@ async def listen() -> None:
                 start = result.get("startSeq") or 0
                 if cursor == 0 and start > 0:
                     cursor = start
+                    save_cursor(cursor)
                 print("Photon channel listening.")
             else:
                 print("Photon subscribe failed:", result["error"]["code"])
@@ -277,7 +377,7 @@ async def listen() -> None:
             return
         cursor = seq
         if event["type"] == "message.received":
-            queue.put_nowait(event["data"]["object"])
+            queue.put_nowait((seq, event["data"]["object"]))
 
     await sio.connect(
         HOST,
@@ -288,15 +388,20 @@ async def listen() -> None:
     try:
         while True:
             try:
-                msg = await asyncio.wait_for(queue.get(), timeout=10)
+                seq, msg = await asyncio.wait_for(queue.get(), timeout=10)
             except asyncio.TimeoutError:
                 if _pending:
                     await asyncio.to_thread(retry_pending)
+                    save_pending()
                 continue
             try:
                 await asyncio.to_thread(handle_inbound, msg)  # blocking HTTP, keep the loop free
             except Exception:
                 pass  # one bad message must never stop the listener
+            # Persist a failed send before advancing the cursor. If the write fails,
+            # keep the old cursor so Photon can replay the message after a restart.
+            if not _pending or save_pending():
+                save_cursor(seq)  # checkpoint this message, never a later queued event
     finally:
         await sio.disconnect()
 
