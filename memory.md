@@ -157,3 +157,9 @@ Gotchas: Browser, adapter and verifier implementations were still stubs at this 
 What: Rebased onto main (after #6 policy, #7 approval, #4). The loop and `/approve` now pass the full policy context: `cap`, `site_domain`, `current_url` (browser URL, falls back to start_url), `request_id` and ledger-backed `approved_rows` (offer approvals carry the offer price as `amount`). Removed the duplicate NeedsApproval gating from `check_policy`. Tests run the real `policy.check`; added a real-policy test (in-domain allow, over-cap Block P1 even with an approved row). 146 tests pass.
 Files: `agent/loop.py`, `agent/api.py`, `tests/integration/test_loop.py`.
 Gotchas: `Dependencies.approved_rows(request_id)` must return approved Approval rows only; never build them from model output.
+
+### 2026-12-13 | cliu78 | T008 | DONE
+What: Implemented TraceRoot request scopes and distinct step, block and cap-change spans. Tested real SDK spans offline, including two declines from VirtualCard. All 151 tests passed against cc21479 with PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run --frozen --inexact python -B -m pytest -q -p no:cacheprovider tests.
+Files: agent/trace.py, tests/unit/test_trace.py, AGENTS.md, specs/001-cancel-subscription-agent/tasks.md, memory.md.
+Interface: Use with trace.request(request_id) as trace_id for a request scope, or start_request(request_id) within an existing root. Pass the action kind to block(rule_id, action) and the confirmed cap values to cap_change(old_cap, new_cap). Existing step/block callers remain compatible.
+Gotchas: TraceRoot export intentionally drops model text and arbitrary metadata. Keep eval exports in a separate process. T023 still owns the outer request wiring and trace URL persistence. No hosted traces were sent during the tests.

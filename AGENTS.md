@@ -46,7 +46,7 @@ Each owner pushes a stub with signatures and docstrings before filling it in, so
 | Module | Owner | Used by | Signature (stub first) |
 |---|---|---|---|
 | `agent/ledger.py` | cliu78 | all | CRUD for Subscription, CancelRequest, ActionLog, Approval, Offer, Receipt |
-| `agent/trace.py` | cliu78 | all | `start_request(id)`, `step(...)`, `block(rule_id, action)` |
+| `agent/trace.py` | cliu78 | all | `with trace.request(id) as trace_id` or `start_request(id)` inside an existing span, `step(name, **attrs)`, `block(rule_id, action)`, `cap_change(old_cap, new_cap)` |
 | `agent/browser.py` | sumanthvelagala | loop, verify | `open`, `observe`, `act`, `screenshot`, `reload`, `viewer_url`, `close` |
 | `adapters/base.py` | sumanthvelagala | loop, verify | see `contracts/site-adapter.md` |
 | `supabase/migrations/` + `events` table | cliu78 | agent, dashboard | schema in data-model.md; agent writes `events`, dashboard reads via Realtime |
@@ -97,6 +97,7 @@ Filled in as the code lands (owner of each module adds their command here):
 - Agent API: `uvicorn agent.api:app` (shyam-1905)
 - Tests: `pytest` (rcvgonzales)
 - Eval: `python -m eval.run_eval --version v1` (cliu78)
+- Trace checks run offline with `PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run pytest -q tests/unit/test_trace.py`. Pass a request UUID, an action kind and numeric caps. The TraceRoot exporter omits raw model payloads, free text and arbitrary metadata. Run evaluation in a separate process if its text artifacts are needed.
 - Scenarios to prove it works: `specs/001-cancel-subscription-agent/quickstart.md`
 
 ## Gotchas known so far
