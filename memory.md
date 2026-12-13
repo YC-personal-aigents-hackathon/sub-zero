@@ -112,3 +112,8 @@ Gotchas: Sessions and outbox are in memory (lost on restart). Personal WhatsApp 
 What: Image attachment sent to the iMessage line (teammate's number, with their OK): upload + attachment send accepted by Photon, status `dispatched`, no failure. Visual confirmation on the phone still pending.
 Files: `research.md` R2.
 Gotchas: rcvgonzales cannot use their own iMessage (Apple ID issue), so iMessage tests go through a teammate's number.
+
+### 2026-12-13 | rcvgonzales | T031 | DECISION
+What: Screenshots go out as a link in the message text, always. Live tests: iMessage accepts attachments (`dispatched`) but the image never appeared on the teammate's phone (PNG and JPEG); personal WhatsApp refuses them. Real attachments are opt-in with `PHOTON_SEND_ATTACHMENTS=1`, sent in addition to the link.
+Files: `channels/photon.py`, `tests/unit/test_channels.py`, `research.md` R2.
+Interface: unchanged `send(user_id, text, image_ref)`. shyam-1905 and cliu78: pass `image_ref` as a PUBLIC URL (e.g. the dashboard screenshot link). A local path is useless on a phone. Needs a stable screenshot URL from whoever stores screenshots (Supabase Storage public bucket or dashboard route).
