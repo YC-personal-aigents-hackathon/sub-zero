@@ -102,6 +102,15 @@ def changed_sections(before: str, after: str) -> list[str]:
 log = logging.getLogger("subzero.loop")
 
 
+def _effort_parameter_unsupported(error: Exception) -> bool:
+    """Retry without reasoning_effort only for an explicit unsupported-parameter error."""
+    detail = " ".join((str(getattr(error, "code", "")),
+                       str(getattr(error, "param", "")), str(error))).casefold()
+    rejected = any(term in detail for term in
+                   ("unsupported", "not supported", "unknown parameter", "unrecognized parameter", "invalid parameter"))
+    return "reasoning_effort" in detail and rejected
+
+
 def openai_model(model_name: str, prompt: str) -> dict:
     """Lazy production model boundary; callers check the prompt before entering it."""
     from openai import OpenAI
@@ -113,8 +122,8 @@ def openai_model(model_name: str, prompt: str) -> dict:
     try:
         response = client.chat.completions.create(model=model_name, response_format={"type": "json_object"},
                                                   messages=_messages(prompt), **extra)
-    except Exception:
-        if not extra:
+    except Exception as exc:
+        if not extra or not _effort_parameter_unsupported(exc):
             raise
         response = client.chat.completions.create(model=model_name, response_format={"type": "json_object"},
                                                   messages=_messages(prompt))  # model rejects the parameter
