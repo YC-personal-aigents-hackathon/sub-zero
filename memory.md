@@ -409,7 +409,29 @@ Needs: shyam-1905 to review the loop change and decide whether api/runtime shoul
 What: Lowered the default loop action limit from 40 to 16 so a non-converging run ends safely before the three-minute demo target. Hitting the limit keeps the outcome `fail` with renewal unverified; it never reports a pass. Per-run overrides are unchanged. The cause of model wandering remains open in issue #51.
 Files: `agent/loop.py`.
 
+### 2026-12-13 15:30 | sumanthvelagala | dashboard per-visitor user (for shyam-1905) | CHANGED
+What: Every dashboard visitor used `user_id = "demo-user"`, so judges shared one ledger, and the approval card listed every pending approval (one judge could approve another's cancel). Now `dashboard/lib/api.ts` `userId()` gives each browser its own `web-<uuid>` (localStorage; `NEXT_PUBLIC_DEMO_USER` still pins one id), the approval card shows only approvals whose subscription `user_ref` is this browser's id, and `/ledger?user_id=` filters by user (no parameter = all rows, unchanged).
+Files: `dashboard/lib/api.ts`, `dashboard/components/ApprovalCard.tsx`, `agent/api.py` (`/ledger` optional filter), `tests/contract/test_api.py`.
+Gotchas: Live view, timeline and replays still read global `events` / `cancel_requests` (view-only). Not an auth fix (#47): the id is client-chosen.
+
+### 2026-12-13 | shyam-1905 | #54 | DONE
+What: Recognized the dashboard's “What is my status?” shortcut and return a readable summary of the requesting user's tracked subscriptions, with service-specific filtering and a helpful empty state. The chat reply excludes ledger IDs and action history.
+Files: `agent/intent.py`, `agent/api.py`, `tests/unit/test_intent.py`, `tests/contract/test_api.py`.
+Tests: `PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run pytest -q tests/unit/test_intent.py tests/contract/test_api.py` (42 passed).
+
+## 2026-12-13 rcvgonzales: phone rehearsal feedback (slow replies, "Track IronGym" asked for examples)
+- "Track IronGym" for a known mock site now needs no examples: price = the site's listed price, cap defaults to that price, and the reply says so and how to change it. Unknown services still ask.
+- Photon replies "Working on it. This can take about a minute." at once for cancel and YES/NO (the browser run is slow); agent call timeout 60s -> 240s (`AGENT_TIMEOUT`), because a 60s cut-off turned slow-but-fine runs into "I hit an error".
+
+### 2026-12-13 15:50 | sumanthvelagala | #53 playbooks wired into the API | CHANGED
+What: `api.Service(playbooks=...)` loads the site's verified playbook into `Dependencies.playbook` when a request starts and, after a verified pass (in `chat` and `approve`), saves the run with `playbook.from_run` (+ `observations_from_history` from the checkpoints). The playbook key is the subscription's `adapter`. A load or save error is logged and never blocks a cancel. `playbooks=None` (default) = no replay, no save. `agent/runtime.py` passes `playbook.default_store()`.
+Files: `agent/api.py`, `agent/runtime.py` (shyam-1905's, small), `tests/integration/test_playbook_api.py`.
+Needs: on the hosted agent set `PLAYBOOK_STORE=supabase` so playbooks survive restarts (default is a local dir, lost on redeploy).
+
 ## 2026-12-13 rcvgonzales: approval screenshot (issue #44)
 - Built: loop `prepare` calls `Dependencies.save_screenshot(rid, browser.screenshot())` before closing the browser (failure = approval without image). `Service.save_screenshot` stores it under an unguessable name in SCREENSHOT_DIR (default .screenshots, gitignored), remembers the URL, and the approval row gets `screenshot_ref`. New `GET /screenshots/{32 hex}.png|jpg`. Photon appends the link to the approval text.
 - Needs on the deployed agent: set `AGENT_PUBLIC_URL` (public URL of the agent API) so the link works from a phone; without it the link is a relative path. Note the screenshot endpoint is unauthenticated by design (unguessable name); see #47.
 - Files outside my area touched: agent/loop.py, agent/api.py (small, additive). Shyam please review.
+
+## 2026-12-13 rcvgonzales: screenshot access reworked (review on #57)
+- The table now stores only the screenshot file name. Each reply carries a signed, 15-minute link (`SCREENSHOT_SECRET` optional, `SCREENSHOT_TTL` seconds); `/screenshots/{name}` needs a valid `exp` and `sig` or returns 404. Without `AGENT_PUBLIC_URL` there is no link at all (no relative URL).

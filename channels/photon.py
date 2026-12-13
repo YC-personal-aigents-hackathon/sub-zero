@@ -298,9 +298,16 @@ def post_chat(channel: str, user_id: str, text: str) -> dict:
     import httpx
 
     base = os.environ.get("AGENT_API_URL", "http://localhost:8000")
-    r = httpx.post(f"{base}/chat", json={"channel": channel, "user_id": user_id, "text": text}, timeout=60)
+    r = httpx.post(f"{base}/chat", json={"channel": channel, "user_id": user_id, "text": text},
+                  timeout=int(os.environ.get("AGENT_TIMEOUT", "240")))
     r.raise_for_status()
     return r.json()
+
+
+def _is_slow(text: str) -> bool:
+    """Cancel requests and YES/NO answers start a browser run, so say so right away."""
+    from agent import intent
+    return intent.parse_decision(text) is not None or intent.parse_intent(text).name == "cancel"
 
 
 def handle_inbound(
@@ -318,6 +325,11 @@ def handle_inbound(
         return None
     _seen.add(inbound.message_id)
     _routes[inbound.user_id] = (inbound.space_id, inbound.sender_id)
+    if _is_slow(inbound.text):
+        try:
+            send_fn(inbound.user_id, "Working on it. This can take about a minute.")
+        except Exception:
+            pass  # the real reply still follows
     try:
         body = chat_fn(CHANNEL, inbound.user_id, inbound.text)
         reply = body.get("reply") or ""

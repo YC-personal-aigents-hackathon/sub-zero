@@ -1,7 +1,12 @@
 """Shared HTTP API. Configure a dependency factory and PostgresSaver for cancellation."""
 from __future__ import annotations
 
+import hashlib
+import hmac
+import logging
 import os
+import secrets
+import time
 import re
 from pathlib import Path
 from contextlib import asynccontextmanager
@@ -18,7 +23,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field
 
-from agent import config, intent, ledger, loop, messages, policy, trace, track
+from agent import config, intent, ledger, loop, messages, playbook, policy, trace, track
+
+log = logging.getLogger(__name__)
 
 
 def now():
@@ -44,25 +51,45 @@ class SupabaseStore:
 
 
 class Service:
-    def __init__(self, store=None, dependency_factory=None, checkpointer=None):
+    def __init__(self, store=None, dependency_factory=None, checkpointer=None, playbooks=None):
         self.store = store if store is not None else SupabaseStore()
         self.dependency_factory = dependency_factory
         self.checkpointer = checkpointer
+        self.playbooks = playbooks  # agent.playbook Store (US6): None = never replay or save
         self.graphs = {}
         self.lock = RLock()
         self.shots_dir = Path(os.getenv("SCREENSHOT_DIR", ".screenshots"))
-        self.shots = {}  # request id -> public URL of its approval screenshot
+        self.shots = {}  # request id -> screenshot file name (never a URL: the table is readable by anon)
+        self.shot_secret = os.getenv("SCREENSHOT_SECRET") or secrets.token_hex(32)  # per process if unset
 
     def save_screenshot(self, request_id, data):
-        """Keep the approval screenshot under an unguessable name and remember its URL."""
+        """Keep the approval screenshot under an unguessable name; only the name is remembered."""
         if not data:
             return None
         ext = "png" if data[:4] == b"\x89PNG" else "jpg"
         name = f"{uuid4().hex}.{ext}"
         self.shots_dir.mkdir(parents=True, exist_ok=True)
         (self.shots_dir / name).write_bytes(data)
-        self.shots[request_id] = os.getenv("AGENT_PUBLIC_URL", "").rstrip("/") + "/screenshots/" + name
-        return self.shots[request_id]
+        self.shots[request_id] = name
+        return name
+
+    def _shot_sig(self, name, exp):
+        return hmac.new(self.shot_secret.encode(), f"{name}|{exp}".encode(), hashlib.sha256).hexdigest()
+
+    def shot_url(self, name):
+        """Short-lived signed link, built per reply and never stored. Needs AGENT_PUBLIC_URL;
+        without it there is no link (a relative URL would be useless on a phone)."""
+        base = os.getenv("AGENT_PUBLIC_URL", "").rstrip("/")
+        if not name or not base:
+            return None
+        exp = int(time.time()) + int(os.getenv("SCREENSHOT_TTL", "900"))
+        return f"{base}/screenshots/{name}?exp={exp}&sig={self._shot_sig(name, exp)}"
+
+    def shot_ok(self, name, exp, sig):
+        try:
+            return int(exp) >= time.time() and hmac.compare_digest(str(sig), self._shot_sig(name, int(exp)))
+        except (TypeError, ValueError):
+            return False
 
     def one(self, table, **filters):
         rows = self.store.rows(table, **filters)
@@ -79,6 +106,26 @@ class Service:
                 history.extend(self.store.rows("action_log", request_id=request["id"]))
             result.append({k: s[k] for k in ("id", "service", "monthly_price", "cap", "status")} | {"history": history})
         return result
+
+    @staticmethod
+    def status_reply(rows, requested_service=None):
+        """Format only user-facing subscription facts; never dump ledger fields/history."""
+        if not rows:
+            if requested_service:
+                return f"I don't have a tracked subscription named {requested_service}."
+            return "You aren't tracking any subscriptions yet. Say what you'd like to track and your spending cap."
+        labels = {
+            "active": "active",
+            "cancel-pending": "waiting for approval",
+            "cancelled": "cancelled; renewal verified off",
+        }
+        lines = ["Your tracked subscriptions:"]
+        for row in rows:
+            price = f"${float(row['monthly_price']):.2f}/month"
+            cap = f"${float(row['cap']):.2f}"
+            status = labels.get(row["status"], "status unavailable")
+            lines.append(f"- {row['service']}: {price}; cap {cap}; {status}.")
+        return "\n".join(lines)
 
     def request_view(self, request_id):
         request = self.one("cancel_requests", id=request_id)
@@ -134,9 +181,36 @@ class Service:
 
         deps = replace(deps, approved_rows=approved_rows, record=lambda rid, row: self.store.insert("action_log", row), event=event, update=update, prepare_approval=prepare,
                        save_screenshot=self.save_screenshot)
+        if getattr(deps, "playbook", None) is None:
+            deps = replace(deps, playbook=self.load_playbook(subscription))
         graph = loop.build(self.checkpointer, dependencies=deps)
         self.graphs[request_id] = graph
         return graph
+
+    def load_playbook(self, subscription):
+        """The site's verified playbook (US6), or None. A failure here never blocks a cancel."""
+        adapter = subscription.get("adapter")
+        if self.playbooks is None or not adapter:
+            return None
+        try:
+            return self.playbooks.load(adapter)
+        except Exception:
+            log.exception("playbook load failed for %s", adapter)
+            return None
+
+    def save_playbook(self, request_id, subscription, graph, cfg, result):
+        """After a verified pass, save the run's steps for the next cancel on this site (US6).
+        Credentials stay {{vault:...}} placeholders; from_run refuses a run containing a secret."""
+        adapter = subscription.get("adapter")
+        if self.playbooks is None or not adapter or result.get("outcome") != "pass":
+            return
+        try:
+            rows = self.store.rows("action_log", request_id=request_id)
+            pb = playbook.from_run(adapter, request_id, "pass", rows, playbook.observations_from_history(graph, cfg))
+            if pb:
+                self.playbooks.save(pb)
+        except Exception:
+            log.exception("playbook save failed for %s", adapter)
 
     @staticmethod
     def approval_text(subscription, action):
@@ -173,6 +247,8 @@ class Service:
 
     def response(self, request_id, result):
         pending = self.pending(request_id)
+        if pending:
+            pending = {**pending, "screenshot_ref": self.shot_url(pending.get("screenshot_ref"))}
         reply = pending["summary"] if pending else result.get("reply", "Cancellation is running.")
         if not pending:
             over = None if result.get("outcome") == "pass" else self.over_cap_reply(request_id)
@@ -198,6 +274,7 @@ class Service:
                 raise HTTPException(409, "Approval already decided")
             with trace.resume_request(request["id"], snapshot.values.get("traceparent")):
                 result = graph.invoke(Command(resume=decision == "approved"), cfg)
+                self.save_playbook(request["id"], subscription, graph, cfg, result)
                 return self.response(request["id"], result)
 
     def chat(self, body):
@@ -218,7 +295,10 @@ class Service:
             if parsed.name == "track":
                 reply = track.track_subscription(self.store, body.user_id, parsed)
             elif parsed.name == "status":
-                reply = str(self.subscriptions(body.user_id))
+                rows = self.subscriptions(body.user_id)
+                if parsed.service:
+                    rows = [s for s in rows if s["service"].casefold() == parsed.service.casefold()]
+                reply = self.status_reply(rows, parsed.service)
             elif parsed.name in {"cancel", "update_cap"}:
                 candidates = self.store.rows("subscriptions", user_ref=body.user_id)
                 candidates = [s for s in candidates if not parsed.service or s["service"].casefold() == parsed.service.casefold()]
@@ -243,12 +323,14 @@ class Service:
                     with trace.request(request["id"]) as trace_id:
                         request["trace_url"] = trace.trace_url(trace_id)
                         self.store.insert("cancel_requests", request)
+                        cfg = {"configurable": {"thread_id": request["id"]}, "recursion_limit": 300}
                         result = graph.invoke(
                             {"request_id": request["id"], "traceparent": trace.traceparent(),
                              "goal": f"Cancel {s['service']} and verify renewal off",
                              "context": {"cap": s["cap"], "site_domain": s["site_domain"]}},
-                            {"configurable": {"thread_id": request["id"]}, "recursion_limit": 300},
+                            cfg,
                         )
+                        self.save_playbook(request["id"], s, graph, cfg, result)
                         return self.response(request["id"], result)
             return {"reply": reply, "request_id": None, "pending_approval": None}
 
@@ -300,8 +382,8 @@ def create_app(service=None):
         return app.state.service.approve(body.approval_id, body.decision, body.channel)
 
     @app.get("/screenshots/{name}")
-    def screenshot(name: str):
-        if not re.fullmatch(r"[0-9a-f]{32}\.(?:png|jpg)", name):
+    def screenshot(name: str, exp: str = "", sig: str = ""):
+        if not re.fullmatch(r"[0-9a-f]{32}\.(?:png|jpg)", name) or not app.state.service.shot_ok(name, exp, sig):
             raise HTTPException(404, "Not found")
         path = app.state.service.shots_dir / name
         if not path.is_file():
@@ -309,8 +391,9 @@ def create_app(service=None):
         return FileResponse(path, media_type="image/png" if name.endswith("png") else "image/jpeg")
 
     @app.get("/ledger")
-    def get_ledger():
-        return app.state.service.subscriptions()
+    def get_ledger(user_id: str | None = None):
+        # Optional filter: the dashboard passes its per-browser user id; no parameter = every row.
+        return app.state.service.subscriptions(user_id or None)
 
     @app.get("/requests/{request_id}")
     def get_request(request_id: str):

@@ -10,19 +10,44 @@ from channels import photon
 JPEG = b"\xff\xd8\xff\xe0fakejpeg"
 
 
-def test_approval_has_a_served_screenshot(tmp_path, monkeypatch):
+def _asked(tmp_path, monkeypatch, public="https://agent.test"):
     monkeypatch.setenv("SCREENSHOT_DIR", str(tmp_path / "shots"))
-    monkeypatch.setenv("AGENT_PUBLIC_URL", "https://agent.test")
+    if public:
+        monkeypatch.setenv("AGENT_PUBLIC_URL", public)
+    else:
+        monkeypatch.delenv("AGENT_PUBLIC_URL", raising=False)
     client, store, h = client_for(tmp_path)
-    service = client.app.state.service
-    service.shots_dir = tmp_path / "shots"
+    client.app.state.service.shots_dir = tmp_path / "shots"
     from tests.integration import test_loop
     monkeypatch.setattr(test_loop.Browser, "screenshot", lambda self: JPEG, raising=False)
-    body = chat(client, "Cancel IronGym").json()
-    ref = body["pending_approval"]["screenshot_ref"]
-    assert ref.startswith("https://agent.test/screenshots/") and ref.endswith(".jpg")
-    got = client.get("/screenshots/" + ref.rsplit("/", 1)[1])
+    return client, store, chat(client, "Cancel IronGym").json()
+
+
+def test_reply_has_a_signed_link_and_the_table_keeps_only_a_file_name(tmp_path, monkeypatch):
+    client, store, body = _asked(tmp_path, monkeypatch)
+    url = body["pending_approval"]["screenshot_ref"]
+    assert url.startswith("https://agent.test/screenshots/") and "sig=" in url and "exp=" in url
+    stored = store.tables["approvals"][0]["screenshot_ref"]
+    assert "http" not in stored and "sig" not in stored          # anon readers get no usable link
+    path = url.replace("https://agent.test", "")
+    got = client.get(path)
     assert got.status_code == 200 and got.content == JPEG and got.headers["content-type"] == "image/jpeg"
+
+
+def test_screenshot_needs_a_valid_unexpired_signature(tmp_path, monkeypatch):
+    client, store, body = _asked(tmp_path, monkeypatch)
+    name = store.tables["approvals"][0]["screenshot_ref"]
+    url = body["pending_approval"]["screenshot_ref"].replace("https://agent.test", "")
+    assert client.get(f"/screenshots/{name}").status_code == 404                      # bare name: no access
+    assert client.get(f"/screenshots/{name}?exp=9999999999&sig=" + "0" * 64).status_code == 404
+    assert client.get(url[:-1] + ("0" if url[-1] != "0" else "1")).status_code == 404   # tampered signature
+    monkeypatch.setattr("time.time", lambda: 4_000_000_000)
+    assert client.get(url).status_code == 404                                           # expired
+
+
+def test_without_a_public_url_there_is_no_link_not_a_relative_one(tmp_path, monkeypatch):
+    client, store, body = _asked(tmp_path, monkeypatch, public=None)
+    assert body["pending_approval"]["screenshot_ref"] is None
 
 
 def test_screenshot_route_rejects_path_tricks(tmp_path):
@@ -39,4 +64,4 @@ def test_photon_sends_the_screenshot_link_with_the_approval():
     chat_fn = lambda c, u, t: {"reply": "Cancel IronGym? Reply YES.",
                                "pending_approval": {"screenshot_ref": "https://agent.test/screenshots/ab.jpg"}}
     photon.handle_inbound(msg, chat_fn=chat_fn, send_fn=lambda u, t: sent.append(t))
-    assert "Reply YES." in sent[0] and "https://agent.test/screenshots/ab.jpg" in sent[0]
+    assert "Reply YES." in sent[-1] and "https://agent.test/screenshots/ab.jpg" in sent[-1]
