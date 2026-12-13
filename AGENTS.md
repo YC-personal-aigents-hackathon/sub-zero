@@ -1,0 +1,80 @@
+# AGENTS.md: Shared context for the Subzero team
+
+Every human and every coding agent on this repo reads this file first. `CLAUDE.md` points here. Keep it accurate: if you change an interface or a decision, edit this file in the same commit.
+
+## What we are building
+
+Subzero: a chat agent that cancels a subscription on a mock site and proves renewal is off. A code-level policy layer enforces the spending cap and approval rules and every block shows in the trace. Full detail: `PRD.md`, `specs/001-cancel-subscription-agent/` (spec, plan, research, data-model, contracts, quickstart, tasks).
+
+Hackathon: Sun 2026-12-13, SF. Held-out tasks 15:45, submit on BuilderBase by 17:00. Prompts and mock sites freeze at 15:45.
+
+## Decisions that are settled (do not re-litigate)
+
+- The spending cap is a **hard limit** (judging requires it). The agent refuses over-cap offers even if the user says yes. The user can raise the cap with an explicit command (`update_cap`), which is logged.
+- Approval waits **indefinitely**. Ledger stays `cancel-pending`. After approval, open a fresh browser session and re-check page state before the final click.
+- Pass = renewal verified off by code. A site with no online route ends as `stopped_safely`, reported separately, not a pass. A listed phone number: tell the user, and use chat or email on the site if available.
+- Policy, verification and ledger changes are **code, never the model**. Credentials reach the browser only as vault placeholders.
+- **Virtual card**: each subscription is paid through a simulated card whose limit equals the cap, so a charge above the cap is declined even if a rule is bypassed.
+- **Benchmark**: held-out tasks are personal-agent-bench tasks released at 15:45, not our mock sites. Report public and held-out scores separately. Our variants are extra evidence.
+- All four sponsor tools must appear in one run: smol machines, Notte, TraceRoot, Photon.
+- Cut order if late: dashboard replay polish, then playbook replay (US6), then variants beyond 8. Never cut: cancel flow, policy, verification, eval and lessons loop, the four tools.
+
+## Team and ownership
+
+| Owner (GitHub) | Area | Tasks (see `tasks.md`) |
+|---|---|---|
+| `shyam-1905` | Agent core: loop, policy, approval, API skeleton, repo setup | T001 T002 T003 T011 T012 T018 T019 T020 T021 T024 T025 T027 T028 T039 T053 T057 T059 T060 |
+| `sumanthvelagala` | Browser wrapper, mock sites, smol machine, verifier, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 |
+| `rcvgonzales` | Photon + web channels, intent parsing, tests | T005 T015 T017 T022 T029 T030 T031 T032 T033 T034 T035 T036 |
+| `cliu78` | Ledger, tracing, eval harness, reviewer, dashboard | T007 T008 T023 T026 T040 T041 T042 T043 T044 T045 T046 T047 T048 T054 T058 |
+| All | Full quickstart run, rehearsal | T052 T056 |
+
+The person-to-area mapping is provisional. To swap, edit this table and the one in `tasks.md` in one commit.
+
+**File ownership**: only the owner edits their files. Need a change elsewhere? Ask the owner, or make a small PR and tag them. `agent/loop.py` is shared by `shyam-1905` (T018, T039) and `sumanthvelagala` (T050, after T018 lands).
+
+## Interfaces to agree in the first 30 minutes
+
+Each owner pushes a stub with signatures and docstrings before filling it in, so others can code against it.
+
+| Module | Owner | Used by | Signature (stub first) |
+|---|---|---|---|
+| `agent/ledger.py` | cliu78 | all | CRUD for Subscription, CancelRequest, ActionLog, Approval, Offer, Receipt |
+| `agent/trace.py` | cliu78 | all | `start_request(id)`, `step(...)`, `block(rule_id, action)` |
+| `agent/browser.py` | sumanthvelagala | loop, verify | `open`, `observe`, `act`, `screenshot`, `reload`, `viewer_url`, `close` |
+| `adapters/base.py` | sumanthvelagala | loop, verify | see `contracts/site-adapter.md` |
+| `agent/policy.py` | shyam-1905 | loop, playbook | `check(action, context) -> Allow / Block / NeedsApproval` |
+| `agent/api.py` | shyam-1905 | channels, dashboard | see `contracts/agent-api.md` |
+| `channels/*.py` | rcvgonzales | api | `send(user_id, text, image_ref)` |
+
+## How we stay in sync
+
+1. **Start of work**: `git pull --rebase origin main`, then read `memory.md` (bottom 30 lines at least) and this file.
+2. **Branches**: one branch per owner area, `feat/<github-login>-<area>`. Small commits. Open a PR to `main`; another person skims it. Never force-push `main`.
+3. **When you finish a task or change an interface**: append an entry to `memory.md` (format below) and tick the task in `tasks.md` (`- [x]`), in the same commit as the code.
+4. **Blocked?** Add a `BLOCKED` entry to `memory.md` naming who you need, and message them.
+5. **Secrets**: never commit `.env`, keys or tokens. `.env.example` lists names only. Share real keys over a private channel.
+6. **Agents**: if you are a coding agent, do the same on behalf of your human, and write to `memory.md` what you built, not what you plan to build.
+
+## Run and test
+
+Filled in as the code lands (owner of each module adds their command here):
+
+- Mock sites: `python -m mocksites.server` (sumanthvelagala)
+- Agent API: `uvicorn agent.api:app` (shyam-1905)
+- Tests: `pytest` (rcvgonzales)
+- Eval: `python -m eval.run_eval --version v1` (cliu78)
+- Scenarios to prove it works: `specs/001-cancel-subscription-agent/quickstart.md`
+
+## Gotchas known so far
+
+- Judging criterion 04 lists smol machine, Notte and TraceRoot. Photon is not in it, so protect those three first. Photon still stays in the build.
+- Team is 4 people. Pitch is in a room (Round 1, 17:00 to 18:30); live demos only for finalists.
+- Event details, credits and codes: `HACKATHON.md`. It holds a wifi password, so keep it out of public pushes.
+
+- Notte hosted agent APIs were removed in 1.10. Use session plus `act()`/`execute()`.
+- Notte free tier caps a session at about 15 minutes. Start a fresh one before presenting.
+- smol cloud networking defaults to open. Set `network.mode` and `resources` explicitly.
+- The mock site must be reachable from Notte's cloud browser (public URL or tunnel).
+- Photon image attachments and webhook shape are unconfirmed. Ask the Photon team.
+- `.specify/memory/constitution.md` is still the blank template (T057).

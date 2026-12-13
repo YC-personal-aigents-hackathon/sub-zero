@@ -1,7 +1,9 @@
 # Subzero: PRD
 
 Personal Agents Hackathon, SF, Sun Dec 13 2026. Submit on BuilderBase by 17:00, held-out tasks arrive 15:45.
-Team of 3. Build window is about 5 hours.
+Team of 4. Build window is about 5 hours.
+
+Event details (agenda, judging, benchmark, credits, submission): see [HACKATHON.md](HACKATHON.md).
 
 ## 1. One-liner
 Subzero is a subscription agent you chat with. It cancels what you don't want, and it only acts within a spending cap and approval rules you set, enforced in code and visible in the trace.

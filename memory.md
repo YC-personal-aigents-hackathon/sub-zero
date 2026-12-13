@@ -1,0 +1,34 @@
+# memory.md: Team build log
+
+Append-only. Newest entry at the bottom. One entry per finished task, interface change, decision or blocker. Humans and agents both write here. Read the last 30 lines before you start.
+
+## Entry format
+
+```
+### YYYY-MM-DD HH:MM | <github-login> | <T-ids or topic> | DONE | CHANGED | DECISION | BLOCKED
+What: one or two lines on what exists now.
+Files: paths touched.
+Interface: signature or contract others rely on (if any).
+Gotchas: anything that will bite the next person (if any).
+Needs: who or what you are waiting on (BLOCKED only).
+```
+
+Do not put secrets or personal data here.
+
+---
+
+### 2026-12-13 | shyam-1905 | planning | DECISION
+What: Spec, plan, research, data model, contracts, quickstart and 57 tasks created under `specs/001-cancel-subscription-agent/`. Spending cap is a guardrail the user can override; approval waits indefinitely; no-online-route runs end as `stopped_safely`.
+Files: `PRD.md`, `specs/001-cancel-subscription-agent/*`, `AGENTS.md`, `memory.md`, `CLAUDE.md`.
+Gotchas: Person-to-area mapping is provisional (see `AGENTS.md`). SDK names for Notte, TraceRoot, Photon and smol are unverified until spikes T004 and T005 finish.
+
+### 2026-12-13 | shyam-1905 | HACKATHON.md review | DECISION
+What: Added bench runner (T058, cliu78), virtual-card hard limit rule P6 (T059, shyam-1905) and README badge plus submission (T060, shyam-1905). Spec gains FR-026, FR-027, SC-009, SC-010. Team is 4, not 3.
+Files: `PRD.md`, `AGENTS.md`, `specs/001-cancel-subscription-agent/{spec,research,data-model,tasks}.md`.
+Gotchas: How our agent plugs into Harbor is unverified; cliu78 should spike it early. Held-out tasks are bench tasks, so avoid site-specific rules in lessons.
+
+### 2026-12-13 | shyam-1905 | spending cap | DECISION
+What: Reversed the guardrail decision. The cap is now a HARD limit: over-cap offers are refused even if the user says yes. The user can raise the cap only with an explicit `update_cap` command (logged). The virtual card limit always equals the cap, so a charge above it is declined independently of policy. No separate rule P6.
+Files: `AGENTS.md`, `specs/001-cancel-subscription-agent/{spec,research,data-model,tasks,quickstart}.md`, `contracts/agent-api.md`.
+Interface: intent set gains `update_cap` (T015, rcvgonzales). `agent/trace.py` no longer needs an `override(...)` helper.
+Gotchas: Earlier memory entries that say "guardrail" or "override" are superseded by this one.
