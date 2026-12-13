@@ -21,8 +21,25 @@ def site_domain_for(service: str) -> str:
     return urlparse(os.environ.get("MOCKSITE_URL", "http://localhost:8001")).hostname or "localhost"
 
 
+def _norm(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", text.lower())
+
+
 def adapter_for(service: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "", service.lower())
+    """The site adapter name (the mock-site slug) for what the user typed.
+
+    "FlexFit Studios", "FlexFit" and "flexfit" all mean the site with slug `flexfit`. A name that
+    matches no known site falls back to its squashed lowercase form."""
+    from mocksites.variants import SITES
+
+    norm = _norm(service)
+    if norm in SITES:
+        return norm
+    for slug, site in SITES.items():
+        if _norm(site.name) == norm:
+            return slug
+    prefixed = [slug for slug in SITES if norm.startswith(slug)]  # "flexfitstudios" -> flexfit
+    return max(prefixed, key=len) if prefixed else norm
 
 
 def _money(x: float) -> str:

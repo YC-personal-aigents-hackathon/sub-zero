@@ -318,3 +318,8 @@ Needs (cliu78): use `adapters.live.execute` for the T043 v1/v2 runs so the befor
 What: The smol stretch harness now uses the shared CredentialGuard, which includes every `VAULT_*` value and configured service keys. Smol CLI and provider errors log only their type and exit code, so exception text cannot echo credentials.
 Files: `infra/smol/agent_run.py`, `infra/smol/guest_check.py`, `infra/smol/spike.py`, `memory.md`.
 Tests: `pytest tests/unit/test_credential_leak.py tests/integration/test_mocksite_variants.py`.
+
+### 2026-12-13 | rcvgonzales | track + runtime on all 12 mock sites | CHANGED
+What: Two bugs that only show once more than IronGym exists. (1) `agent/runtime.py` imported only `adapters.irongym`, so the other 11 sites' adapters were never registered and tracking or cancelling any of them would fail ("no site adapter"); it now also imports `adapters.mockgyms`, which registers every variant. (2) `track.adapter_for` squashed what the user typed, so "FlexFit Studios", "ZenFlow Yoga" and "Summit Fitness" mapped to adapters that do not exist; it now resolves by site name, slug or slug prefix against `mocksites.variants.SITES`.
+Files: `agent/track.py`, `agent/runtime.py` (1 line, shyam-1905's), `tests/unit/test_track.py` (every site, by real name, upper case, slug).
+Gotchas: A new variant in `mocksites/variants.py` is picked up automatically by both. Live site list: https://subzero-mocksites.onrender.com/ (1 baseline, 8 seen, 3 held-out).
