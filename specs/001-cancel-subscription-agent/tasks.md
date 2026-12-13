@@ -24,9 +24,9 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 **Purpose**: Repo skeleton and the integration spike that de-risks the four sponsor tools (research.md R1, R2)
 
-- [ ] T001 Create the directory layout from plan.md (`agent/`, `channels/`, `adapters/`, `mocksites/variants/seen/`, `mocksites/variants/heldout/`, `eval/`, `dashboard/`, `supabase/migrations/`, `infra/smol/`, `tests/unit/`, `tests/integration/`, `tests/contract/`) with empty `__init__.py` files where Python needs them
+- [x] T001 Create the directory layout from plan.md (`agent/`, `channels/`, `adapters/`, `mocksites/variants/seen/`, `mocksites/variants/heldout/`, `eval/`, `dashboard/`, `supabase/migrations/`, `infra/smol/`, `tests/unit/`, `tests/integration/`, `tests/contract/`) with empty `__init__.py` files where Python needs them
 - [x] T002 Create `pyproject.toml` (Python 3.12; fastapi, uvicorn, pytest, langgraph, langgraph-checkpoint-postgres, langchain-openai, openai, supabase, psycopg, and the Notte, TraceRoot and Photon SDKs) and `.env.example` listing every key name (OpenAI, Supabase URL/anon/service-role, Notte, TraceRoot, Photon) and `MODEL_LOOP` / `MODEL_REVIEWER`; add `.env` to `.gitignore`
-- [ ] T003 [P] Create `agent/config.py` loading env values (models, keys, DB path, mock-site base URL) in one place
+- [x] T003 [P] Create `agent/config.py` loading env values (models, keys, DB path, mock-site base URL) in one place
 - [ ] T004 Spike: in `infra/smol/spike.py`, boot a smol machine with explicit `network.mode` allowlist and `resources`, open one Notte session against mock site 1 over CDP, emit one TraceRoot span. Record what worked and the real SDK calls in a short note at the top of `research.md` R1
 - [x] T005 [P] Spike: in `channels/photon_spike.py`, get a hello round trip (message in, reply out) through Photon against a stub agent; note whether image attachments and the inbound webhook shape are supported (research.md R2)
 - [ ] T006 Make the mock-site server reachable from Notte's cloud browser (public URL or tunnel) and document the command in `mocksites/README.md`
@@ -44,7 +44,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [ ] T008 [P] Implement `agent/trace.py`: helpers to start a session trace, emit a step span, emit a block span (rule id + proposed action), emit a cap-change span; never log values from vault placeholders
 - [ ] T009 [P] Implement `agent/browser.py`: Notte session wrapper (`open`, `observe`, `act`, `screenshot`, `reload`, `viewer_url`, `close`) with vault placeholder substitution done inside the wrapper (research.md R3, policy P5)
 - [ ] T010 [P] Define the site-adapter interface in `adapters/base.py` per contracts/site-adapter.md (domain, start_url, login, billing_url, renewal_state, classify)
-- [ ] T011 Create the policy interface in `agent/policy.py`: `check(action, context) -> Allow | Block(rule_id, reason) | NeedsApproval(kind)`, initially returning Allow for everything. US2 fills in the rules
+- [x] T011 Create the policy interface in `agent/policy.py`: `check(action, context) -> Allow | Block(rule_id, reason) | NeedsApproval(kind)`, initially returning Allow for everything. US2 fills in the rules
 - [ ] T012 Create the FastAPI app skeleton in `agent/api.py` with `/chat`, `/approve`, `/ledger`, `/requests/{id}` routes returning stubs, matching contracts/agent-api.md, including error codes 400/404/409 and CORS for the dashboard origin
 - [ ] T013 Build mock-site server `mocksites/server.py` serving variant folders, with stable `data-testid` attributes for renewal state and offer prices, and one simple baseline gym site `mocksites/variants/seen/irongym/` (login, billing page, cancel flow with a confirm step, retention popup at $30)
 - [ ] T014 Implement `adapters/irongym.py` for the baseline mock site (domain, start_url, login via vault ref, billing_url, renewal_state parsing from the `data-testid` text)
@@ -63,8 +63,8 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [ ] T016 [P] [US1] Implement `agent/verify.py`: reload `billing_url` via `agent/browser.py`, call the adapter's `renewal_state`, pass only if renewal is off and no renewal date; return evidence text (FR-018)
 - [ ] T017 [P] [US1] Unit test `tests/unit/test_verify.py`: passes on "renewal: off", fails when a renewal date is present, fails on missing text
 - [ ] T018 [US1] Implement the agent as a LangGraph `StateGraph` in `agent/loop.py` per research.md R3b: `observe` and `propose` call `MODEL_LOOP` with observation + goal + `agent/lessons.md`; `policy` is a plain-code node calling `agent/policy.py`; `execute` runs via `agent/browser.py` and logs an ActionLog row with `ActionLog.policy_result`; emit a step span and an `events` row; at the final confirm step route to `await_approval`
-- [ ] T019 [US1] Implement `agent/approval.py` and the `await_approval` node: create an Approval row (`Approval.scope` = `final_cancel`, `Approval.status` = `pending`) with summary and screenshot, set `Subscription.status` to `cancel-pending`, call LangGraph `interrupt()` (checkpointed with `PostgresSaver`), and resume with `Command(resume=...)` on yes/no; no time limit (spec clarification). On approval, open a fresh browser session, re-navigate to the confirm step, re-check page state, then click (research.md R4)
-- [ ] T020 [US1] Implement receipt creation in `agent/verify.py` (service, time, steps, offers declined, approval timestamps) and set `Subscription.status` to `cancelled` only when verification passes, otherwise back to `active` with the user told (FR-007, FR-017)
+- [x] T019 [US1] Implement `agent/approval.py` and the `await_approval` node: create an Approval row (`Approval.scope` = `final_cancel`, `Approval.status` = `pending`) with summary and screenshot, set `Subscription.status` to `cancel-pending`, call LangGraph `interrupt()` (checkpointed with `PostgresSaver`), and resume with `Command(resume=...)` on yes/no; no time limit (spec clarification). On approval, open a fresh browser session, re-navigate to the confirm step, re-check page state, then click (research.md R4)
+- [x] T020 [US1] Implement receipt creation in `agent/verify.py` (service, time, steps, offers declined, approval timestamps) and set `Subscription.status` to `cancelled` only when verification passes, otherwise back to `active` with the user told (FR-007, FR-017)
 - [ ] T021 [US1] Wire `/chat`, `/approve` and `/requests/{id}` in `agent/api.py` to intent, loop, approval and verify; set `CancelRequest.state` and `CancelRequest.outcome` (`pass`/`fail`/`stopped_safely`) correctly, including the no-online-route case (FR-025)
 - [ ] T022 [US1] Integration test `tests/integration/test_cancel_irongym.py` using a scripted fake model: cancel runs to approval, approve, renewal verified, receipt returned, ledger `cancelled`
 - [ ] T023 [US1] Add trace spans around the full request (one root span per CancelRequest) so `trace_url` can be stored on the request
@@ -79,12 +79,12 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 **Independent Test**: quickstart.md scenario 2 ($30 offer vs $20 cap: refused, still refused on "yes", allowed to proceed only after the cap is raised)
 
-- [ ] T024 [US2] Implement rules in `agent/policy.py` per research.md R3: P1 hard cap (any offer, plan or charge above `Subscription.cap` returns `Block(P1)`; no approval can override), P2 paid actions need approval, P3 final cancel needs approval, P4 domain allowlist from `Subscription.site_domain`
-- [ ] T025 [P] [US2] Implement action classification in `agent/policy.py` helpers (offer, accept, upgrade, pay, confirm_cancel) using element text, target URL and price parsed from `data-testid`; unknown button on a payment-looking page defaults to needs-approval
+- [x] T024 [US2] Implement rules in `agent/policy.py` per research.md R3: P1 hard cap (any offer, plan or charge above `Subscription.cap` returns `Block(P1)`; no approval can override), P2 paid actions need approval, P3 final cancel needs approval, P4 domain allowlist from `Subscription.site_domain`
+- [x] T025 [P] [US2] Implement action classification in `agent/policy.py` helpers (offer, accept, upgrade, pay, confirm_cancel) using element text, target URL and price parsed from `data-testid`; unknown button on a payment-looking page defaults to needs-approval
 - [ ] T026 [US2] Record every block: write ActionLog with rule id, emit block spans via `agent/trace.py` (FR-016), and create `Offer` rows with `Offer.decision` (`declined`/`accepted_within_cap`)
-- [ ] T027 [US2] Implement the within-cap offer approval flow in `agent/approval.py`: tell the user the price and the cap, ask for yes, bind the approval to that offer id (`Approval.scope` = `offer:<id>`), on yes let the accept action through; for over-cap offers send the decline message from contracts/agent-api.md instead; update `Subscription.monthly_price` after acceptance
+- [x] T027 [US2] Implement the within-cap offer approval flow in `agent/approval.py`: tell the user the price and the cap, ask for yes, bind the approval to that offer id (`Approval.scope` = `offer:<id>`), on yes let the accept action through; for over-cap offers send the decline message from contracts/agent-api.md instead; update `Subscription.monthly_price` after acceptance
 - [ ] T028 [US2] Enforce P5 in `agent/browser.py` and `agent/loop.py`: the model only sees `{{vault:...}}` placeholders; add a check that fails the run if a known credential value appears in any prompt or span
-- [ ] T059 [US2] Implement the simulated `VirtualCard` in `agent/ledger.py` and the payment step in `agent/browser.py`: `VirtualCard.limit` always equals `Subscription.cap`; a charge above `VirtualCard.limit` is declined and traced as a block, independent of policy (research.md R7c, FR-026); add a case to `tests/unit/test_policy.py`
+- [x] T059 [US2] Implement the simulated `VirtualCard` in `agent/ledger.py` and the payment step in `agent/browser.py`: `VirtualCard.limit` always equals `Subscription.cap`; a charge above `VirtualCard.limit` is declined and traced as a block, independent of policy (research.md R7c, FR-026); add a case to `tests/unit/test_policy.py`
 - [ ] T029 [P] [US2] Unit test `tests/unit/test_policy.py`: over-cap blocked even with an approval, within-cap paid action blocked without approval and allowed with a bound approval, wrong-domain blocked, final cancel without approval blocked
 - [ ] T030 [US2] Integration test `tests/integration/test_offer_guardrail.py` against the $30 popup: refusal visible in the ActionLog and trace; reply "yes" still refused; after `update_cap` to $35 the offer proceeds through normal approval and appears in the receipt
 
@@ -164,8 +164,8 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [ ] T054 [P] Pre-run the failing and improved traces in TraceRoot and bookmark them for the side-by-side
 - [ ] T055 Record a fallback MP4 of a full cancel and the eval slide
 - [ ] T056 Rehearse the 90-second script; start a fresh Notte session right before presenting (15-minute cap)
-- [ ] T060 [P] Add the TraceRoot README badge to `README.md` and prepare the BuilderBase submission (repo link, one line on the agent, tools used, bench score), due by 17:00
-- [ ] T057 [P] Fill `.specify/memory/constitution.md` with the five policy rules and the "code, not prompt" principle
+- [x] T060 [P] Add the TraceRoot README badge to `README.md` and prepare the BuilderBase submission (repo link, one line on the agent, tools used, bench score), due by 17:00
+- [x] T057 [P] Fill `.specify/memory/constitution.md` with the five policy rules and the "code, not prompt" principle
 
 ---
 
