@@ -289,6 +289,11 @@ Gotchas: approval text shows the model's raw instruction ("click B2") instead of
 What: The Photon listener stores the cursor and retry replies atomically in `.photon_cursor` (or `PHOTON_CURSOR_FILE`). Failed outbound replies survive process restarts and retry without invoking the agent again; persisted reply files are private to the user.
 Files: `channels/photon.py`, `tests/unit/test_channels.py`, `.gitignore`.
 
+### 2026-12-13 14:50 | sumanthvelagala | loop fix (shyam-1905's agent/loop.py) | CHANGED
+What: Sites with a second confirmation ("Yes, cancel" -> "Confirm cancellation") failed: after the first confirm click the loop went straight to verification, saw renewal still on, and failed. Found by the real agent on the rowhouse (double_confirm) variant. Now verification remembers the page the confirm click led to; if renewal is still on it reopens that page and goes back to observe, at most `MAX_EXTRA_CONFIRMS = 2` times, then fails closed as before. Only when the browser exposes `current_url()` (the real wrapper does; test fakes without it keep the old behaviour). The final approval (P3) still applies to every confirm click.
+Files: `agent/loop.py`, `tests/integration/test_loop_double_confirm.py`.
+Tests: full suite 294 passed; new tests cover two-step confirm (pass), one-step (unchanged), and renewal never off (fail after 1 + 2 clicks).
+
 ### 2026-12-13 | shyam-1905 | T045, T066 | DONE
 What: Web chat keeps the conversation in the browser tab, shows progress while the agent works, and shares pending approvals and decision replies with the approval panel. The panel uses the ledger for pricing and cap, shows a screenshot when available, and asks for a typed amount before sending a cap change.
 Files: `dashboard/components/ChatPanel.tsx`, `dashboard/components/ApprovalCard.tsx`, `dashboard/lib/pending.ts`, `dashboard/lib/api.ts`.
