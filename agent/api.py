@@ -65,6 +65,26 @@ class Service:
             result.append({k: s[k] for k in ("id", "service", "monthly_price", "cap", "status")} | {"history": history})
         return result
 
+    @staticmethod
+    def status_reply(rows, requested_service=None):
+        """Format only user-facing subscription facts; never dump ledger fields/history."""
+        if not rows:
+            if requested_service:
+                return f"I don't have a tracked subscription named {requested_service}."
+            return "You aren't tracking any subscriptions yet. Say what you'd like to track and your spending cap."
+        labels = {
+            "active": "active",
+            "cancel-pending": "waiting for approval",
+            "cancelled": "cancelled; renewal verified off",
+        }
+        lines = ["Your tracked subscriptions:"]
+        for row in rows:
+            price = f"${float(row['monthly_price']):.2f}/month"
+            cap = f"${float(row['cap']):.2f}"
+            status = labels.get(row["status"], "status unavailable")
+            lines.append(f"- {row['service']}: {price}; cap {cap}; {status}.")
+        return "\n".join(lines)
+
     def request_view(self, request_id):
         request = self.one("cancel_requests", id=request_id)
         receipts = self.store.rows("receipts", request_id=request_id)
@@ -201,7 +221,10 @@ class Service:
             if parsed.name == "track":
                 reply = track.track_subscription(self.store, body.user_id, parsed)
             elif parsed.name == "status":
-                reply = str(self.subscriptions(body.user_id))
+                rows = self.subscriptions(body.user_id)
+                if parsed.service:
+                    rows = [s for s in rows if s["service"].casefold() == parsed.service.casefold()]
+                reply = self.status_reply(rows, parsed.service)
             elif parsed.name in {"cancel", "update_cap"}:
                 candidates = self.store.rows("subscriptions", user_ref=body.user_id)
                 candidates = [s for s in candidates if not parsed.service or s["service"].casefold() == parsed.service.casefold()]

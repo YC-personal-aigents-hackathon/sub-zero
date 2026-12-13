@@ -1,3 +1,5 @@
+import pytest
+
 from agent.intent import CLARIFY, Intent, parse_decision, parse_intent
 
 
@@ -14,6 +16,11 @@ def test_cancel():
 def test_status():
     assert parse_intent("status of IronGym") == Intent("status", service="IronGym")
     assert parse_intent("status").name == "status"
+
+
+@pytest.mark.parametrize("text", ["my status", "What is my status?", "What's my status?"])
+def test_status_shortcuts(text):
+    assert parse_intent(text) == Intent("status")
 
 
 def test_update_cap_explicit():
