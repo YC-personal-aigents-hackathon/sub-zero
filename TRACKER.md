@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-13 23:48 UTC · main at `3201832 Deals intent: chat can search the web for deals (Groupon, ClassPass, promos) (#60)`_
+_Updated 2026-12-13 23:52 UTC · main at `da918f3 Speed: low reasoning effort, per-user locks, timing logs (#61)`_
 
 **Overall: 53/68 tasks done (77%)**
 
@@ -19,11 +19,11 @@ _Updated 2026-12-13 23:48 UTC · main at `3201832 Deals intent: chat can search 
 | [#64](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/64) | `shyam-1905` | unknown | Save replay links for completed cancellation runs |
 | [#63](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/63) | `shyam-1905` | unknown | Charge the virtual card before paid browser actions |
 | [#62](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/62) | `shyam-1905` | unknown | Render: redeploy mock sites only when mocksites/ changes |
-| [#61](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/61) | `rcvgonzales` | unknown | Speed: low reasoning effort, per-user locks, timing logs |
 | [#57](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/57) | `rcvgonzales` | unknown | Approval screenshot: save, serve, link in Photon approval (fixes #44) |
 
 ## Recently merged
 
+- [#61](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/61) Speed: low reasoning effort, per-user locks, timing logs (`rcvgonzales`)
 - [#60](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/60) Deals intent: chat can search the web for deals (Groupon, ClassPass, promos) (`shyam-1905`)
 - [#59](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/59) Phone feedback: Track by name only, instant ack, longer timeout (`rcvgonzales`)
 - [#58](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/58) Load and save verified playbooks in the production API (fixes #53) (`sumanthvelagala`)
@@ -33,7 +33,6 @@ _Updated 2026-12-13 23:48 UTC · main at `3201832 Deals intent: chat can search 
 - [#50](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/50) Match the dashboard to the Figma design (`shyam-1905`)
 - [#49](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/49) Playbooks: save verified runs, replay them through policy (T049 T050 T051) (`sumanthvelagala`)
 - [#48](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/48) Offers carry the page price and a stable UUID offer id (#39, adapter half) (`sumanthvelagala`)
-- [#46](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/46) Polish the Subzero dashboard shell (T068) (`shyam-1905`)
 
 ## Next up (not started)
 
