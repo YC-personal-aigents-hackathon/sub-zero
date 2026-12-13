@@ -1,3 +1,4 @@
+import AgentStatus from "@/components/AgentStatus";
 import ApprovalCard from "@/components/ApprovalCard";
 import ChatPanel from "@/components/ChatPanel";
 import LedgerTable from "@/components/LedgerTable";
@@ -7,23 +8,28 @@ import Timeline from "@/components/Timeline";
 
 export default function Home() {
   return (
-    <main style={{ maxWidth: 1240, margin: "0 auto", padding: "28px 24px 48px" }}>
-      <header style={{ marginBottom: 24 }}>
-        <h1>Subzero</h1>
-        <p className="muted">Cancel a subscription. The spending cap is enforced in code, and every decision is shown below.</p>
+    <div className="dashboard">
+      <header className="dashboard-header">
+        <div>
+          <h1>Subzero</h1>
+          <p className="muted">
+            Cancel subscriptions and see proof that renewal is off.
+          </p>
+        </div>
+        <AgentStatus />
       </header>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(320px, 5fr) minmax(0, 7fr)", gap: "var(--gap)", alignItems: "start" }}>
-        <div style={{ display: "grid", gap: "var(--gap)" }}>
+      <main className="dashboard-columns">
+        <div className="dashboard-column">
           <ChatPanel />
           <ApprovalCard />
         </div>
-        <div style={{ display: "grid", gap: "var(--gap)" }}>
+        <div className="dashboard-column">
           <LedgerTable />
           <LiveView />
           <Timeline />
           <Replays />
         </div>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

@@ -61,3 +61,40 @@ def test_cap_only_input_asks_for_price_and_creates_nothing():
     reply = track(s, "Track IronGym, my cap is $20")
     assert "monthly price" in reply and "spending cap" not in reply.split("also need its")[1].split(".")[0]
     assert s.tables["subscriptions"] == []
+
+
+def test_every_mock_site_can_be_tracked_by_its_real_name_and_has_a_registered_adapter():
+    """Regression: 'FlexFit Studios', 'ZenFlow Yoga' and 'Summit Fitness' used to map to adapters that do not exist."""
+    import adapters.mockgyms  # noqa: F401  (registers every variant, as agent/runtime.py must)
+    from adapters import base
+    from mocksites.variants import SITES
+
+    for slug, site in SITES.items():
+        for typed in (site.name, site.name.upper(), slug, f"  {site.name}  "):
+            s = Store()
+            track(s, f"Track {typed.strip()}, $40/mo, my cap is $20")
+            row = s.tables["subscriptions"][0]
+            assert row["adapter"] == slug, (typed, row["adapter"])
+            assert row["service"] == site.name
+            assert base.get(row["adapter"]).name == slug
+
+
+def test_unknown_service_falls_back_without_crashing():
+    from agent.track import adapter_for
+    assert adapter_for("Some Random Gym!") == "somerandomgym"
+    assert adapter_for("IronGym Plus") == "irongymplus"
+
+
+def test_site_aliases_use_one_canonical_subscription():
+    s = Store()
+    first = track(s, "Track flexfit, $35/mo, my cap is $20")
+    again = track(s, "Track FlexFit Studios, $40/mo, my cap is $25")
+    assert "Tracking FlexFit Studios" in first
+    assert "already track FlexFit Studios" in again
+    assert len(s.tables["subscriptions"]) == 1
+
+
+def test_runtime_registers_all_variant_adapters():
+    """agent/runtime.py cannot be imported without a database, so check the import is there."""
+    from pathlib import Path
+    assert "mockgyms" in (Path(__file__).resolve().parents[2] / "agent" / "runtime.py").read_text()
