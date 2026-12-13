@@ -1,25 +1,25 @@
 # Team tracker
 
-_Updated 2026-12-13 22:01 UTC · main at `63c7553 Browser wrapper, site adapters and IronGym mock site (T009, T010, T013, T014) (#16)`_
+_Updated 2026-12-13 22:02 UTC · main at `69fd382 tracker: update after #16`_
 
-**Overall: 34/65 tasks done (52%)**
+**Overall: 35/68 tasks done (51%)**
 
 | Owner | Area | Done | In review | To do |
 |---|---|---|---|---|
-| `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup | 17/18 | 0 | 1 |
+| `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup, Next.js web dashboard and web chat | 18/27 | 0 | 9 |
 | `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | 4/16 | 0 | 12 |
 | `rcvgonzales` | Photon and web channels, intent parsing, tests | 11/12 | 0 | 1 |
-| `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer, Next.js dashboard | 2/17 | 3 | 12 |
+| `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer | 2/11 | 3 | 6 |
 | `All` | T052 (full quickstart run), T056 (rehearsal) | 0/2 | 0 | 2 |
 
 ## Open PRs
 
 | PR | Author | State | Title |
 |---|---|---|---|
-| [#20](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/20) | `cliu78` | unknown | T041 and T042 · Review failed seen cases and verify lesson reload |
-| [#19](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/19) | `rcvgonzales` | unknown | Channels runbook + demo script, test commands in AGENTS.md, CI workflow |
-| [#18](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/18) | `rcvgonzales` | unknown | Tests guide: how to run each test and what it proves |
-| [#17](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/17) | `cliu78` | unknown | T058 · Reproduce the public Harbor comparison and separate held-out results |
+| [#20](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/20) | `cliu78` | mergeable | T041 and T042 · Review failed seen cases and verify lesson reload |
+| [#19](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/19) | `rcvgonzales` | conflicting | Channels runbook + demo script, test commands in AGENTS.md, CI workflow |
+| [#18](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/18) | `rcvgonzales` | conflicting | Tests guide: how to run each test and what it proves |
+| [#17](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/17) | `cliu78` | conflicting | T058 · Reproduce the public Harbor comparison and separate held-out results |
 
 ## Recently merged
 
@@ -36,7 +36,7 @@ _Updated 2026-12-13 22:01 UTC · main at `63c7553 Browser wrapper, site adapters
 
 ## Next up (not started)
 
-- `shyam-1905`: T053
+- `shyam-1905`: T062, T045, T046, T047
 - `sumanthvelagala`: T004, T006, T016, T037
 - `rcvgonzales`: T035
 - `cliu78`: T061, T007, T023, T026
