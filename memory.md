@@ -352,6 +352,10 @@ Files: `dashboard/components/LedgerTable.tsx`, `dashboard/lib/realtime.ts`, `spe
 Interface: `useRealtimeTable(table, onChange)` calls back with the Supabase change payload for inserts, updates, and deletes on the named public table.
 Gotchas: The live agent allows port 3000 by default. Set the agent's `DASHBOARD_ORIGIN` to the dashboard origin when using a different port. The ledger branch's dev server uses 3002.
 
+### 2026-12-13 14:45 | sumanthvelagala | T016, adapter lookup | DONE
+What: Verification in the real API flow is code-only: `agent/runtime.py` -> `adapter.loop_parts()` -> loop `verify` step reloads billing and calls the adapter's `renewal_is_off` (marker `renewal-state = renewal: off` and no `renewal-date`); pass writes the receipt and sets the subscription `cancelled` in `agent/api.py`, fail leaves it `active`. Built by shyam-1905 (`agent/verify.py`, loop verify step) plus our adapters. Note: `verify.verify_cancellation()` is currently only called in tests; the live path is the loop's verify step. Fixed two gaps that broke every gym except IronGym through the API: `adapters.base.get()` now loads all mock-gym adapters on first miss (runtime.py imports only irongym), and each gym is also registered under its brand as `agent/track.py adapter_for()` normalises it ("ZenFlow Yoga" -> `zenflowyoga` -> zenflow; same for "FlexFit Studios", "Summit Fitness"). Unknown services raise `KeyError("no site adapter ...")`.
+Files: `adapters/base.py`, `adapters/mockgyms.py`, `tests/unit/test_adapter_lookup.py`.
+Tests: full suite 329 passed.
 ### 2026-12-13 14:34 | cliu78 | T023 | DONE
 What: Each new cancellation starts one TraceRoot trace. The API stores the hosted link at insertion. Approval replies from either channel continue under the same root after a LangGraph interrupt, even on a different worker.
 Files: agent/api.py, agent/loop.py, agent/trace.py, tests/contract/test_request_trace.py, .env.example, AGENTS.md, specs/001-cancel-subscription-agent/tasks.md.
