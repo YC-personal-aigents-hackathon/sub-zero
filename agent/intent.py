@@ -86,12 +86,18 @@ def _rule_parse(text: str) -> Optional[Intent]:
             return Intent("update_cap", service=service, cap=_num(m.group(2)))
 
     # track: "Track IronGym, $40/mo, my cap is $20"
-    m = re.match(rf"\s*track\s+{_NAME}\s*[,;]", t, re.I) or re.match(
-        rf"\s*track\s+{_NAME}\s+(?=\$|at\b|for\b)", t, re.I
+    m = (
+        re.match(rf"\s*track\s+{_NAME}\s*[,;]", t, re.I)
+        or re.match(rf"\s*track\s+{_NAME}\s+(?=\$|at\b|for\b|with\b)", t, re.I)
+        or re.match(rf"\s*track\s+{_NAME}\s*[.!?]*\s*$", t, re.I)
     )
     if m:
         price = re.search(rf"{_MONEY}\s*(?:/\s*mo(?:nth)?|per month|a month|monthly)?", t[m.end():], re.I)
-        cap = re.search(rf"\bcap\b[^0-9$]*{_MONEY}", t, re.I)
+        cap = re.search(rf"\bcap\b[^0-9$]*{_MONEY}", t, re.I) or re.search(
+            rf"{_MONEY}\s*(?:spending\s+)?(?:limit\s+)?cap\b", t, re.I
+        )
+        if price and cap and price.span(1) == cap.span(1):  # one number cannot be both
+            price = None
         return Intent(
             "track",
             service=_clean_service(m.group(1)),

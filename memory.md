@@ -157,3 +157,8 @@ Gotchas: Browser, adapter and verifier implementations were still stubs at this 
 What: Rebased onto main (after #6 policy, #7 approval, #4). The loop and `/approve` now pass the full policy context: `cap`, `site_domain`, `current_url` (browser URL, falls back to start_url), `request_id` and ledger-backed `approved_rows` (offer approvals carry the offer price as `amount`). Removed the duplicate NeedsApproval gating from `check_policy`. Tests run the real `policy.check`; added a real-policy test (in-domain allow, over-cap Block P1 even with an approved row). 146 tests pass.
 Files: `agent/loop.py`, `agent/api.py`, `tests/integration/test_loop.py`.
 Gotchas: `Dependencies.approved_rows(request_id)` must return approved Approval rows only; never build them from model output.
+
+### 2026-12-13 | rcvgonzales | T034 | DONE
+What: "Track IronGym, $40/mo, my cap is $20" now creates a Subscription through `/chat`. `agent/track.py` validates, asks for missing price or cap, refuses duplicates per user, and fills `site_domain` (hostname of `MOCKSITE_URL`) and `adapter` (slugged service name). One hook added in `agent/api.py` (`parsed.name == "track"`), which is shyam-1905's file: small change, please skim. The parser also accepts "Track X" alone and "a $20 cap".
+Files: `agent/track.py`, `agent/intent.py`, `agent/api.py` (3 lines), `tests/unit/test_track.py`, `tests/unit/test_intent.py`, `tests/contract/test_api.py`.
+Gotchas: `site_domain` must match the real mock site host (policy P4); sumanthvelagala, confirm `MOCKSITE_URL` is what the browser opens. The virtual card comes from the DB trigger on `subscriptions.cap`.

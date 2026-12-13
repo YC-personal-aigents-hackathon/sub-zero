@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field
 
-from agent import config, intent, ledger, loop, trace
+from agent import config, intent, ledger, loop, trace, track
 
 
 def now():
@@ -161,7 +161,9 @@ class Service:
                     return self.approve(pending[0]["id"], decision, body.channel)
             parsed = intent.parse_intent(body.text)
             reply = parsed.clarification or "Please name a tracked subscription."
-            if parsed.name == "status":
+            if parsed.name == "track":
+                reply = track.track_subscription(self.store, body.user_id, parsed)
+            elif parsed.name == "status":
                 reply = str(self.subscriptions(body.user_id))
             elif parsed.name in {"cancel", "update_cap"}:
                 candidates = self.store.rows("subscriptions", user_ref=body.user_id)
