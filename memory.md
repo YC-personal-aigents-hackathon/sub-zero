@@ -39,6 +39,12 @@ Files: `PRD.md`, `AGENTS.md`, `specs/001-cancel-subscription-agent/{plan,researc
 Interface: `supabase/migrations/0001_init.sql` and the `events` table are the contract between agent and dashboard.
 Gotchas: Service-role key and OpenAI key only in the agent env. OpenAI model ids and LangGraph + TraceRoot tracing are unverified; spike in T004.
 
+### 2026-12-13 | rcvgonzales | T015 | DONE
+What: `agent/intent.py` parses track / cancel / status / update_cap / unknown. Rules handle explicit phrasings first; optional LLM classifier (`openai_classifier()`, uses `MODEL_LOOP`) only for the rest. `update_cap` needs an explicit amount and is never produced from a model guess. Unknown returns a clarifying question.
+Files: `agent/intent.py`, `tests/unit/test_intent.py`, `agent/__init__.py`, `tests/__init__.py`, `tests/unit/__init__.py`.
+Interface: `parse_intent(text, classifier=None) -> Intent(name, service, monthly_price, cap, clarification)`; `parse_decision(text) -> "approved"|"declined"|None` for yes/no replies (use in T032).
+Gotchas: Empty `__init__.py` files overlap with T001 (shyam-1905); harmless on merge. Caller applies the cap change to Subscription and VirtualCard and logs it.
+
 ### 2026-12-13 | shyam-1905 | T061, T007 (schema half) | DONE
 What: Applied `supabase/migrations/0001_init.sql` to the Subzero Supabase project via the Supabase MCP. 9 tables (subscriptions, virtual_cards, cancel_requests, action_log, approvals, offers, receipts, playbooks, events), enums, RLS on all, anon read-only on all but `playbooks`, Realtime on `events`, `subscriptions`, `cancel_requests`. A trigger keeps `virtual_cards.limit` equal to `subscriptions.cap`.
 Files: `supabase/migrations/0001_init.sql`.
