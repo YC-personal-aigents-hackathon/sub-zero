@@ -318,3 +318,7 @@ Needs (cliu78): use `adapters.live.execute` for the T043 v1/v2 runs so the befor
 What: The smol stretch harness now uses the shared CredentialGuard, which includes every `VAULT_*` value and configured service keys. Smol CLI and provider errors log only their type and exit code, so exception text cannot echo credentials.
 Files: `infra/smol/agent_run.py`, `infra/smol/guest_check.py`, `infra/smol/spike.py`, `memory.md`.
 Tests: `pytest tests/unit/test_credential_leak.py tests/integration/test_mocksite_variants.py`.
+### 2026-12-13 | shyam-1905 | T047 T048 T067 | DONE
+What: Added the activity timeline with a 50-row initial read and Supabase Realtime inserts. Refusals show the rule and reason. The live browser uses the most recent HTTPS viewer URL, shows the current step, and hides when that request finishes. Past runs show the service, start time, result, and available HTTPS replay links.
+Files: `dashboard/components/Timeline.tsx`, `dashboard/components/LiveView.tsx`, `dashboard/components/Replays.tsx`, `dashboard/lib/format.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
+Gotchas: The live anon schema has both URL columns, but the two finished rows checked had neither URL saved. T048's agent-side URL writes are pending. The agent also needs to emit a new `viewer_url` when it opens a fresh session after approval.
