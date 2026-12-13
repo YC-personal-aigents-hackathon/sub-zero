@@ -1,6 +1,7 @@
 """Shared HTTP API. Configure a dependency factory and PostgresSaver for cancellation."""
 from __future__ import annotations
 
+import logging
 import os
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -16,7 +17,9 @@ from fastapi.responses import JSONResponse
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field
 
-from agent import config, deals, intent, ledger, loop, messages, policy, trace, track
+from agent import config, deals, intent, ledger, loop, messages, playbook, policy, trace, track
+
+log = logging.getLogger(__name__)
 
 
 def now():
@@ -42,10 +45,11 @@ class SupabaseStore:
 
 
 class Service:
-    def __init__(self, store=None, dependency_factory=None, checkpointer=None):
+    def __init__(self, store=None, dependency_factory=None, checkpointer=None, playbooks=None):
         self.store = store if store is not None else SupabaseStore()
         self.dependency_factory = dependency_factory
         self.checkpointer = checkpointer
+        self.playbooks = playbooks  # agent.playbook Store (US6): None = never replay or save
         self.graphs = {}
         self.lock = RLock()
 
@@ -137,9 +141,36 @@ class Service:
                     for r in rows]
 
         deps = replace(deps, approved_rows=approved_rows, record=lambda rid, row: self.store.insert("action_log", row), event=event, update=update, prepare_approval=prepare)
+        if getattr(deps, "playbook", None) is None:
+            deps = replace(deps, playbook=self.load_playbook(subscription))
         graph = loop.build(self.checkpointer, dependencies=deps)
         self.graphs[request_id] = graph
         return graph
+
+    def load_playbook(self, subscription):
+        """The site's verified playbook (US6), or None. A failure here never blocks a cancel."""
+        adapter = subscription.get("adapter")
+        if self.playbooks is None or not adapter:
+            return None
+        try:
+            return self.playbooks.load(adapter)
+        except Exception:
+            log.exception("playbook load failed for %s", adapter)
+            return None
+
+    def save_playbook(self, request_id, subscription, graph, cfg, result):
+        """After a verified pass, save the run's steps for the next cancel on this site (US6).
+        Credentials stay {{vault:...}} placeholders; from_run refuses a run containing a secret."""
+        adapter = subscription.get("adapter")
+        if self.playbooks is None or not adapter or result.get("outcome") != "pass":
+            return
+        try:
+            rows = self.store.rows("action_log", request_id=request_id)
+            pb = playbook.from_run(adapter, request_id, "pass", rows, playbook.observations_from_history(graph, cfg))
+            if pb:
+                self.playbooks.save(pb)
+        except Exception:
+            log.exception("playbook save failed for %s", adapter)
 
     @staticmethod
     def approval_text(subscription, action):
@@ -201,6 +232,7 @@ class Service:
                 raise HTTPException(409, "Approval already decided")
             with trace.resume_request(request["id"], snapshot.values.get("traceparent")):
                 result = graph.invoke(Command(resume=decision == "approved"), cfg)
+                self.save_playbook(request["id"], subscription, graph, cfg, result)
                 return self.response(request["id"], result)
 
     def chat(self, body):
@@ -254,12 +286,14 @@ class Service:
                     with trace.request(request["id"]) as trace_id:
                         request["trace_url"] = trace.trace_url(trace_id)
                         self.store.insert("cancel_requests", request)
+                        cfg = {"configurable": {"thread_id": request["id"]}, "recursion_limit": 300}
                         result = graph.invoke(
                             {"request_id": request["id"], "traceparent": trace.traceparent(),
                              "goal": f"Cancel {s['service']} and verify renewal off",
                              "context": {"cap": s["cap"], "site_domain": s["site_domain"]}},
-                            {"configurable": {"thread_id": request["id"]}, "recursion_limit": 300},
+                            cfg,
                         )
+                        self.save_playbook(request["id"], s, graph, cfg, result)
                         return self.response(request["id"], result)
             return {"reply": reply, "request_id": None, "pending_approval": None}
 

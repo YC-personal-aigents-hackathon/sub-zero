@@ -21,7 +21,7 @@ def find(question: str, service: str | None = None, price: float | None = None, 
 
     facts = [f"Subscription: {service}" if service else None,
              f"Current price: ${price:g}/mo" if price else None,
-             f"User's spending cap: ${cap:g}/mo" if cap else None]
+             f"User's spending cap: ${cap:g}/mo" if cap is not None else None]
     prompt = "\n".join(x for x in facts if x) + f"\nUser asked: {question}"
     try:
         r = (client or OpenAI()).responses.create(

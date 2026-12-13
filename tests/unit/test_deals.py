@@ -19,6 +19,16 @@ def test_find_passes_cap_and_returns_text(monkeypatch):
     assert seen["tools"] == [{"type": "web_search"}] and "cap: $20" in seen["input"]
 
 
+def test_find_preserves_a_zero_spending_cap(monkeypatch):
+    monkeypatch.setenv("MODEL_LOOP", "m")
+    seen = {}
+    def create(**kw):
+        seen.update(kw); return SimpleNamespace(output_text="No deals found.")
+    client = SimpleNamespace(responses=SimpleNamespace(create=create))
+    deals.find("find deals", service="IronGym", cap=0, client=client)
+    assert "User's spending cap: $0/mo" in seen["input"]
+
+
 def test_find_hides_provider_errors(monkeypatch):
     monkeypatch.setenv("MODEL_LOOP", "m")
     def boom(**kw): raise RuntimeError("sk-secret in header")
