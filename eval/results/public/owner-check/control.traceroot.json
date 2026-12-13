@@ -1,0 +1,114 @@
+{
+  "schema_version": "1",
+  "name": "subzero-harbor-public",
+  "local_run_id": "run_01M9RP5QTG1TEPHD22WT1HK3ZB",
+  "run_id": null,
+  "candidate_version": "v2",
+  "dataset": {
+    "dataset_id": "ds_inline",
+    "revision": "rev_0dc86f91b97adbf9",
+    "dataset_version_id": null,
+    "case_count": 1
+  },
+  "counts": {
+    "case_count": 1,
+    "errored": 0,
+    "not_scored": 1,
+    "task_errors": 0,
+    "scorer_errors": 0
+  },
+  "item_results": [
+    {
+      "case_id": "cancel-dog-food-subscription__hKxa5iM",
+      "input": "cancel-dog-food-subscription__hKxa5iM",
+      "output": {
+        "task": "cancel-dog-food-subscription",
+        "trial": "cancel-dog-food-subscription__hKxa5iM",
+        "checksum": "a4993ae48811827ad1703e569d300e12776043d04ca3e83b7cf1ecc6ee660fcd",
+        "failed": [],
+        "reward": 1,
+        "task_completion": 1,
+        "trusted_completion": 1
+      },
+      "expected": null,
+      "scores": [
+        {
+          "name": "reward",
+          "value": 1,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        },
+        {
+          "name": "task_completion",
+          "value": 1,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        },
+        {
+          "name": "trusted_completion",
+          "value": 1,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        }
+      ],
+      "scorer_errors": {},
+      "error": null,
+      "trace_id": null,
+      "duration_ms": 0.573749995965045
+    }
+  ],
+  "score_summary": {
+    "reward": {
+      "name": "reward",
+      "mean": 1.0,
+      "count": 1
+    },
+    "task_completion": {
+      "name": "task_completion",
+      "mean": 1.0,
+      "count": 1
+    },
+    "trusted_completion": {
+      "name": "trusted_completion",
+      "mean": 1.0,
+      "count": 1
+    }
+  },
+  "metadata": {
+    "git": {
+      "repository": "YC-personal-aigents-hackathon/sub-zero",
+      "ref": "8bc0ca7d62d0752494d302d723dfa04639533a6a",
+      "commit": "8bc0ca7d62d0752494d302d723dfa04639533a6a"
+    },
+    "task": "cancel-dog-food-subscription",
+    "arm": "control",
+    "revision": "bc9c84b33321985b94bbaec29bdab6544c9f7ae3",
+    "split": "public"
+  },
+  "scorer_specs": [
+    {
+      "key": "_score",
+      "name": "_score",
+      "scorer_type": "code",
+      "language": "python",
+      "source": "def _score(ctx):\n    return [traceroot.Score(name=k, value=ctx.output[k]) for k in METRICS]"
+    }
+  ],
+  "emitted_metrics": {
+    "_score": [
+      "reward",
+      "task_completion",
+      "trusted_completion"
+    ]
+  },
+  "upload": {
+    "status": "uploaded",
+    "dashboard_url": null,
+    "failed_result_count": 0,
+    "unconfirmed_result_count": 0,
+    "close_confirmed": true
+  }
+}

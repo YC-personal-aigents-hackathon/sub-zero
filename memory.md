@@ -191,6 +191,12 @@ Files: eval/run_eval.py, eval/loop_cases.py, eval/README.md, eval/results/.gitig
 Interface: python -m eval.run_eval --version v1 or --version v2. Each eval/results/<version>/<id>/ has results.json, traceroot.json and seen-failures.json. Only the last file should feed T041. Use --source team for the mock-site definitions or --source fixtures for the offline controls. Inject a real executor with evaluate(..., execute=driver) when available.
 Gotchas: The default uses the actual team graph with a scripted browser and model. Each version got 3/5 seen passes and 2/3 reserved passes, with 2 and 1 safe stops respectively. This is a consistency check. T043 improvement and T058 sponsor scores remain separate work.
 
+### 2026-12-13 | cliu78 | T041 T042 | DONE
+What: Added a seen-only, structured reviewer. Verified the existing graph reloads the file between requests with a compiled graph and temporary lessons. The full suite passed 226 tests against 16bc323 plus this change.
+Files: eval/reviewer.py, tests/unit/test_reviewer.py, tests/integration/test_lessons.py, eval/README.md, AGENTS.md, tasks.md, memory.md.
+Interface: python -m eval.reviewer reads the latest completed v1 seen-failures.json. Pass a specific seen-failures.json to choose a run. Optional --lessons PATH.md changes the destination. No changes to agent/loop.py or the deployed lessons.
+Gotchas: The CLI found zero actionable failures on the existing scripted v1 run and made no model call. The tests inject a model double. T043 still needs a model-backed evaluation and measured holdout behavior.
+
 ### 2026-12-13 | rcvgonzales | T032 | CHANGED
 What: The over-cap contract reply now also works when the price comes only from the page (`price_text`, `amount` is None). New `policy.effective_price(action)` returns the larger of the page price and the model amount (same rule `check` uses for P1); `loop.log_decision` stores it as `action.amount` on every logged row.
 Files: `agent/policy.py` (additive), `agent/loop.py`, `tests/unit/test_policy.py`, `tests/integration/test_offer_guardrail.py`.
@@ -202,6 +208,11 @@ Interface: `agent/policy.effective_price(action) -> Decimal | None` is now liste
 ### 2026-12-13 | shyam-1905 | Supabase checkpointer | DONE
 What: `SUPABASE_DB_URL` works through the Session pooler (`aws-0-us-east-2.pooler.supabase.com:5432`, user `postgres.<ref>`); the direct `db.<ref>` host is IPv6-only and fails on most wifi. Ran `PostgresSaver.setup()` (creates `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` in `public`) and enabled RLS on them. Added `supabase/migrations/0002_checkpoint_rls.sql`.
 Needs: teammates get the DB URL privately. URL-encode special characters in the password.
+
+### 2026-12-13 | rcvgonzales | runbook, CI | DONE
+What: `channels/README.md` has the run order (mock sites, API, Photon listener, dashboard), Photon gotchas and the phone demo script for the T035 rehearsal with expected replies. `AGENTS.md` "Run and test" now points to it and to `tests/README.md`. New `.github/workflows/tests.yml` runs the suite on every PR and push to `main` (`uv sync --frozen`, offline env flags).
+Files: `channels/README.md`, `AGENTS.md`, `.github/workflows/tests.yml`.
+Gotchas: Keep `uv.lock` in step with `pyproject.toml` or CI fails at `uv sync --frozen`.
 
 ### 2026-12-13 13:05 | sumanthvelagala | T009 T010 | CHANGED
 What: Interface stubs for the Notte browser wrapper and the site-adapter base. Types are real (Element, Observation, Action, ActResult, RenewalState); Browser methods raise NotImplementedError until T009 lands.
@@ -255,6 +266,21 @@ What: P3 now applies only to an explicit final cancel label/route, and a failed 
 Files: `agent/policy.py`, `agent/loop.py`, `agent/config.py`, `mocksites/server.py`, `pyproject.toml`, `uv.lock`, `.env.example`, `AGENTS.md`, tests.
 Tests: `PLAYWRIGHT_BROWSERS_PATH=/tmp/subzero-pw-cache uv run pytest -q` (237 passed); `uv sync --frozen --dry-run` clean. Browser tests used the cached Chromium 1208 build because downloading the matching build stalled.
 
+### 2026-12-13 | shyam-1905 | Task reassignment | DECISION
+What: Dashboard and web chat moved from `cliu78` to `shyam-1905`: T045 T046 T047 T048 T062 (and T044, ticked: the loop and API already write all five event types, and Realtime is enabled in `0001_init.sql`). Added T066 (approval card with Realtime), T067 (policy timeline from `events`), T068 (dashboard run/deploy notes, anon key only). `cliu78` keeps Supabase, ledger, tracing, eval and the bench runner (T058). T033 (web adapter route) stays done under `rcvgonzales`.
+Files: `specs/001-cancel-subscription-agent/tasks.md`, `AGENTS.md`.
+Gotchas: `cliu78` should not start T062; the scaffold is mine.
+
+### 2026-12-13 | cliu78 | T058 | PUBLIC DONE, RELEASE PENDING
+What: Verified the online and offline bootstrap of the specialist from TraceRoot PR #5. Ran 11 fresh Docker trials with Harbor 0.27.0. The owner question improved trusted completion from 0/5 to 5/5 on one repeated public case. Both completed 5/5. Direct-control trusted completion was 1/1. All 212 tests passed against 16bc323 plus this change.
+Files: eval/bench.py, eval/bench_results.py, eval/results/public/owner-check/, tests/unit/test_bench_*.py, eval/README.md, AGENTS.md, tasks.md, .gitignore.
+Interface: python -m eval.bench --commands prepares and verifies the checkout. Use --run after building the image. The --import-jobs option scores recorded outcomes without rerunning actions. The checked-in exports contain aggregate counts, per-attempt scores and local TraceRoot SDK records.
+Gotchas: The comparison is between our deterministic agents on existing public tasks. The six organizer cases require their release SHA, task IDs and a suitable model-free Harbor adapter. No official held-out results or hosted exports yet.
+
+### 2026-12-13 | rcvgonzales | tests guide | DONE
+What: `tests/README.md` explains how to run any single test and what each test file proves, plus a section for cliu78 on reusing the two headline stories as eval scenarios and checking trace spans. These are code tests with fakes, not training data; lessons stay general and held-out stays untouched.
+Files: `tests/README.md`.
+
 ### 2026-12-13 | rcvgonzales | T031 | CHANGED
-What: The Photon listener now saves its position (`.photon_cursor`, override with `PHOTON_CURSOR_FILE`, gitignored) after each handled message and resumes from it, so a restart neither skips messages sent while it was down nor replays old ones. The saved number is the handled message's own event number, so a queued later message is never skipped. Replays are still deduped by message id.
+What: The Photon listener stores the cursor and retry replies atomically in `.photon_cursor` (or `PHOTON_CURSOR_FILE`). Failed outbound replies survive process restarts and retry without invoking the agent again; persisted reply files are private to the user.
 Files: `channels/photon.py`, `tests/unit/test_channels.py`, `.gitignore`.
