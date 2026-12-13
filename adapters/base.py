@@ -18,6 +18,7 @@ renewal_state=a.renewal_facts.
 
 import os
 import re
+import uuid
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Dict, Literal, Optional, Union
 from urllib.parse import urlsplit
@@ -121,7 +122,7 @@ class SiteAdapter:
         """For loop.Dependencies.renewal_is_off."""
         return self.renewal_state(page_text).off
 
-    def resolve(self, observation: str, proposal: dict):
+    def resolve(self, observation: str, proposal: dict, run_id: str = ""):
         """For loop.Dependencies.resolve: turn the model's instruction into a policy.Action
         using only page facts (the element's real label, href, testid and the page's
         offer-price marker). Nothing the model says about kind or price is trusted."""
@@ -144,12 +145,20 @@ class SiteAdapter:
             return policy.Action(kind=action.type, note="element id not on page")
         kind = self.classify(el)
         price_text = _markers(observation).get("offer-price") if kind in ("accept_offer", "offer", "pay") else None
-        offer_id = f"{self.name}:{price_text}" if price_text else None
+        offer_id = self.offer_id(run_id, url_from_text(observation), price_text) if price_text else None
+        price = _price(price_text) if price_text else None
         return policy.Action(
             kind=kind if kind != "other" else action.type,
-            amount=None if price_text else 0.0,
+            amount=price if price_text else 0.0,           # the page's own price (P1 checks it too)
             element_text=el.text, target_url=el.href or "", price_text=price_text, offer_id=offer_id,
         )
+
+    def offer_id(self, run_id: str, page_url: str, price_text: str) -> str:
+        """Stable UUID for one offer in one run: the same offer seen again in the fresh browser
+        after approval gets the same id, so an approval bound to `offer:<id>` still matches.
+        A different price or page gives a different id (stale approvals never carry over)."""
+        page = urlsplit(page_url).path if page_url else ""
+        return str(uuid.uuid5(uuid.NAMESPACE_URL, f"subzero:{run_id}:{self.name}:{page}:{price_text.strip()}"))
 
     def restore(self, browser: "Browser", start_url: str, proposal: dict) -> None:
         """For loop.Dependencies.restore: put a fresh (logged-in) browser back on the page
@@ -198,7 +207,8 @@ class SiteAdapter:
         """The site-specific half of loop.Dependencies."""
         return dict(
             browser_factory=lambda: self.browser_factory(run_id, backend, **browser_kw),
-            resolve=self.resolve, restore=self.restore,
+            resolve=lambda observation, proposal: self.resolve(observation, proposal, run_id=run_id),
+            restore=self.restore,
             start_url=self.start_url, billing_url=self.billing_url,
             renewal_is_off=self.renewal_is_off, has_online_route=self.has_online_route,
             find_phone=None if self.has_online_route else self.phone_finder(run_id, backend, **browser_kw),

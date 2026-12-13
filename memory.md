@@ -388,3 +388,8 @@ Gotchas: Waiting for a human has no deadline. Each active turn closes its span, 
 ## 2026-12-13 rcvgonzales: call-only phone number wired (answers review on #41)
 - Built: `SiteAdapter.phone_from(obs)` (pure: tel: link, else phone-shaped text), `phone_finder` (one vault-logged-in browser, opens `route_url`, closes), `loop_parts` passes `find_phone` only for sites with no online route. `Dependencies.find_phone` in agent/loop.py (small edit, Shyam's file): called once at step 0; failure means no number, still `stopped_safely`. `MockGymAdapter.route_url` = /{slug}/cancel/route (Sumanth's file, 1 line).
 - Test: tests/contract/test_call_only_phone.py goes through POST /chat. Chat and email sites are unchanged (no finder).
+
+### 2026-12-13 14:55 | sumanthvelagala | #39 adapter half | CHANGED
+What: For offers, `adapter.resolve()` now returns `amount` = the page's own price (from `data-testid=offer-price`, was None) and `offer_id` = a stable UUID (uuid5 of run id, site, page path, price text; was "irongym:$30.00/mo", not a valid `offers.id`). Same offer in the fresh browser after approval -> same id; another request or a changed price -> a different id, so old approvals never match. `loop_parts(run_id)` binds the run id into resolve.
+Files: `adapters/base.py`, `tests/unit/test_offer_facts.py`.
+Needs (shyam-1905, #39 API half): in `agent/api.py` prepare(), use `action.offer_id` as `offers.id` and in the scope `offer:<id>` instead of `uuid4()`, and store `action.amount` (now the DOM price) as `offers.price`; write the approval row's `amount` so P2's `_approved(..., amount)` matches.
