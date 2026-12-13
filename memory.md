@@ -418,3 +418,8 @@ Gotchas: Live view, timeline and replays still read global `events` / `cancel_re
 What: Recognized the dashboard's “What is my status?” shortcut and return a readable summary of the requesting user's tracked subscriptions, with service-specific filtering and a helpful empty state. The chat reply excludes ledger IDs and action history.
 Files: `agent/intent.py`, `agent/api.py`, `tests/unit/test_intent.py`, `tests/contract/test_api.py`.
 Tests: `PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run pytest -q tests/unit/test_intent.py tests/contract/test_api.py` (42 passed).
+
+### 2026-12-13 15:50 | sumanthvelagala | #53 playbooks wired into the API | CHANGED
+What: `api.Service(playbooks=...)` loads the site's verified playbook into `Dependencies.playbook` when a request starts and, after a verified pass (in `chat` and `approve`), saves the run with `playbook.from_run` (+ `observations_from_history` from the checkpoints). The playbook key is the subscription's `adapter`. A load or save error is logged and never blocks a cancel. `playbooks=None` (default) = no replay, no save. `agent/runtime.py` passes `playbook.default_store()`.
+Files: `agent/api.py`, `agent/runtime.py` (shyam-1905's, small), `tests/integration/test_playbook_api.py`.
+Needs: on the hosted agent set `PLAYBOOK_STORE=supabase` so playbooks survive restarts (default is a local dir, lost on redeploy).
