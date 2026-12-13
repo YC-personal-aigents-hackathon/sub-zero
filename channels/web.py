@@ -55,7 +55,8 @@ def _post_chat(channel: str, user_id: str, text: str) -> dict:
     import httpx
 
     base = os.environ.get("AGENT_API_URL", "http://localhost:8000")
-    r = httpx.post(f"{base}/chat", json={"channel": channel, "user_id": user_id, "text": text}, timeout=60)
+    r = httpx.post(f"{base}/chat", json={"channel": channel, "user_id": user_id, "text": text},
+                  timeout=int(os.environ.get("AGENT_TIMEOUT", "240")))
     r.raise_for_status()
     return r.json()
 

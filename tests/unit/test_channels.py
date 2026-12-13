@@ -38,21 +38,21 @@ def test_inbound_calls_chat_with_imessage_channel_and_sends_reply():
         send_fn=lambda u, t: sent.append((u, t)),
     )
     assert calls == [("imessage", "+15551230000", "Cancel IronGym")]
-    assert sent == [("+15551230000", "On it")] and out == "On it"
+    assert sent[-1] == ("+15551230000", "On it") and out == "On it"
 
 
 def test_duplicate_delivery_is_ignored():
     sent = []
     f = dict(chat_fn=lambda *a: {"reply": "x"}, send_fn=lambda u, t: sent.append(t))
     photon.handle_inbound(msg("dup"), **f); photon.handle_inbound(msg("dup"), **f)
-    assert len(sent) == 1
+    assert sent.count("x") == 1
 
 
 def test_agent_error_becomes_apology_not_crash():
     sent = []
     def boom(*a): raise RuntimeError("api down")
     photon.handle_inbound(msg(), chat_fn=boom, send_fn=lambda u, t: sent.append(t))
-    assert "error" in sent[0].lower()
+    assert "error" in sent[-1].lower()
 
 
 def test_image_always_sent_as_link_in_text_and_no_attachment_by_default(monkeypatch):
@@ -264,3 +264,15 @@ def test_photon_handle_cannot_claim_a_web_session_id():
     assert parse_inbound(msg) is None
     msg["sentBy"]["handle"] = "+15129470245"
     assert parse_inbound(msg) is not None
+
+
+def test_photon_acknowledges_slow_requests_immediately():
+    from channels import photon
+    sent = []
+    def msg(i, text):
+        return {"id": i, "platform": "imessage", "sentBy": {"kind": "human", "handle": "+15551239999"},
+                "content": {"type": "text", "text": text}, "space": {"id": "s"}, "receivedBy": {"id": "r"}}
+    for i, text, slow in [("a1", "Cancel IronGym", True), ("a2", "YES", True), ("a3", "status", False)]:
+        sent.clear()
+        photon.handle_inbound(msg(i, text), chat_fn=lambda c, u, t: {"reply": "final"}, send_fn=lambda u, t: sent.append(t))
+        assert (sent[0].startswith("Working on it") and sent[-1] == "final") if slow else sent == ["final"]
