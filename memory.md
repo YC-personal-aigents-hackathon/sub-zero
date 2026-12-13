@@ -293,3 +293,7 @@ Files: `channels/photon.py`, `tests/unit/test_channels.py`, `.gitignore`.
 What: Sites with a second confirmation ("Yes, cancel" -> "Confirm cancellation") failed: after the first confirm click the loop went straight to verification, saw renewal still on, and failed. Found by the real agent on the rowhouse (double_confirm) variant. Now verification remembers the page the confirm click led to; if renewal is still on it reopens that page and goes back to observe, at most `MAX_EXTRA_CONFIRMS = 2` times, then fails closed as before. Only when the browser exposes `current_url()` (the real wrapper does; test fakes without it keep the old behaviour). The final approval (P3) still applies to every confirm click.
 Files: `agent/loop.py`, `tests/integration/test_loop_double_confirm.py`.
 Tests: full suite 294 passed; new tests cover two-step confirm (pass), one-step (unchanged), and renewal never off (fail after 1 + 2 clicks).
+
+### 2026-12-13 | rcvgonzales | demo phones | DONE
+What: `channels/DEMO_PHONES.md`: how a phone gets onto the demo (sign-up box or Photon dashboard, then it texts the Photon number once), a read-only snippet to list pairings and opt-in state before going on stage (verified live: the iMessage line and the WhatsApp line each show one paired phone, `opt-in: received`), known limits, and a day-of checklist.
+Files: `channels/DEMO_PHONES.md`.
