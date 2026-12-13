@@ -40,3 +40,7 @@ When review is clean, checks are green and it is mergeable: `gh pr merge <n> --s
 ## Report
 
 After each PR, add one line to your running log. When you stop, give the user: PRs merged, PRs blocked with the reason, conflicts resolved, conflicts handed back. Append a short `memory.md` entry via a PR of your own (not a direct push).
+
+## Tracker (after EVERY merge)
+
+After each squash-merge: `git pull --rebase origin main`, then `python3 scripts/tracker.py` (needs `gh` logged in). It rewrites `TRACKER.md` and `tracker/index.html` (who owns what, task status, open and merged PRs, latest build log). Commit only those two files with message `tracker: update after #<PR>` and push straight to `main`. This is the ONE exception to "never push to main": it is generated, docs-only, and touches nothing else. If the push is rejected, pull --rebase and regenerate (never hand-merge the generated files). Do not tick tasks in `tasks.md` to make the tracker look better; it reads what the owners ticked.

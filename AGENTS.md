@@ -93,6 +93,7 @@ The Supabase MCP is for the schema owner (`cliu78`) and the lead; ask for the pr
 
 Filled in as the code lands (owner of each module adds their command here):
 
+- Tracker: `python3 scripts/tracker.py` then open `tracker/index.html` (PR monitor refreshes it after each merge)
 - Mock sites: `python -m mocksites.server` (sumanthvelagala)
 - Agent API: `uvicorn agent.api:app` (shyam-1905)
 - Tests: `pytest` (rcvgonzales)
