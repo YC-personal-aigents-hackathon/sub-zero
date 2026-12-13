@@ -110,7 +110,13 @@ class Service:
                     "summary": f"Cancel {subscription['service']}? {summary}. Reply YES.", "status": "pending", "channel": request["channel"]})
             self.store.update("subscriptions", {"status": "cancel-pending"}, id=subscription["id"])
 
-        deps = replace(deps, record=lambda rid, row: self.store.insert("action_log", row), event=event, update=update, prepare_approval=prepare)
+        def approved_rows(rid):
+            rows = self.store.rows("approvals", request_id=rid, status="approved")
+            offers = {o["id"]: o for o in self.store.rows("offers", request_id=rid)}
+            return [r | ({"amount": offers[r["scope"][6:]]["price"]} if r["scope"].startswith("offer:") and r["scope"][6:] in offers else {})
+                    for r in rows]
+
+        deps = replace(deps, approved_rows=approved_rows, record=lambda rid, row: self.store.insert("action_log", row), event=event, update=update, prepare_approval=prepare)
         graph = loop.build(self.checkpointer, dependencies=deps)
         self.graphs[request_id] = graph
         return graph

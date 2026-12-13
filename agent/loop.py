@@ -67,6 +67,8 @@ class Dependencies:
     phone_number: str | None = None
     has_online_route: bool = True
     contact_instruction: str | None = None
+    # Approved approval rows (request_id, scope, status, amount) from the ledger, never from the model.
+    approved_rows: Callable[[str], list] = lambda request_id: []
 
 
 def openai_model(model_name: str, prompt: str) -> dict:
@@ -151,6 +153,12 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
             raise ValueError("Invalid model action")
         return {"proposed": proposed, "approved": False}
 
+    def policy_context(s):
+        url = getattr(browser, "current_url", None)
+        url = url() if callable(url) else url
+        return {**s["context"], "request_id": s["request_id"], "current_url": url or d.start_url,
+                "approvals": d.approved_rows(s["request_id"])}
+
     def action_for(s):
         return d.resolve(s["observation"], s["proposed"])
 
@@ -170,11 +178,7 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
     @protected
     def check_policy(s):
         action = action_for(s)
-        decision = d.check(action, s["context"])
-        result = "block" if isinstance(decision, policy.Block) else "needs_approval" if isinstance(decision, policy.NeedsApproval) else "allow"
-        # The current policy stub only checks P1; preserve final/paid gating here.
-        if result == "allow" and (action.kind in {"confirm_cancel", "pay", "accept_offer"}):
-            decision = policy.NeedsApproval("P3" if action.kind == "confirm_cancel" else "P2", "Approval required")
+        decision = d.check(action, policy_context(s))
         result = log_decision(s, action, decision)
         return {"decision": result, "step_no": s.get("step_no", 0) + 1,
                 "route": {"block": "observe", "needs_approval": "prepare", "allow": "execute"}[result]}
@@ -208,7 +212,7 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
     def execute(s):
         # Recheck policy immediately before every action, including after approval.
         action = action_for(s)
-        decision = d.check(action, s["context"])
+        decision = d.check(action, policy_context(s))
         if isinstance(decision, policy.Block):
             log_decision(s, action, decision)
             return finish(s, "stopped_safely", "Action blocked by policy.")

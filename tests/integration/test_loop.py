@@ -39,6 +39,7 @@ class Browser:
 
 def harness(tmp_path, *, kind="confirm_cancel", amount=0, pages=None, **overrides):
     browsers, records, events, updates, prompts, approvals = [], [], [], [], [], []
+    approved_rows = []  # ledger stand-in: tests append an approved row, as the API does on /approve
     pages = iter(pages or ["confirm", "confirm"])
     def factory():
         b = Browser(next(pages))
@@ -53,12 +54,12 @@ def harness(tmp_path, *, kind="confirm_cancel", amount=0, pages=None, **override
                   update=lambda rid, row: updates.append(row), prepare_approval=lambda *args: approvals.append(args),
                   restore=lambda b, url, action: b.open(url), renewal_is_off=lambda text: text == "renewal off",
                   tracer=SimpleNamespace(step=lambda *a, **kw: None, block=lambda *a: None),
-                  model_name="scripted", lessons_path=lessons)
+                  model_name="scripted", lessons_path=lessons, approved_rows=lambda rid: approved_rows)
     values.update(overrides)
     deps = loop.Dependencies(**values)
     graph = loop.build(InMemorySaver(), dependencies=deps)
     cfg = {"configurable": {"thread_id": "request"}, "recursion_limit": 300}
-    initial = {"request_id": "request", "goal": "Cancel gym", "context": {"cap": 20}}
+    initial = {"request_id": "request", "goal": "Cancel gym", "context": {"cap": 20, "site_domain": "site.test"}}
     return SimpleNamespace(**locals())
 
 
@@ -70,6 +71,7 @@ def test_approval_waits_then_fresh_session_and_code_verification(tmp_path):
     assert h.browsers[0].closed and not h.browsers[0].actions
     assert h.records[0]["policy_result"] == "needs_approval"
     assert "Use the billing page" in h.prompts[0][1]
+    h.approved_rows.append({"request_id": "request", "scope": "final_cancel", "status": "approved"})
     result = h.graph.invoke(Command(resume=True), h.cfg)
     assert result["outcome"] == "pass"
     assert len(h.browsers) == 2 and h.browsers[1].actions
@@ -98,7 +100,7 @@ def test_hard_cap_no_approval_and_bounded_loop(tmp_path):
 def test_lowered_cap_rechecked_after_approval(tmp_path):
     h = harness(tmp_path, kind="pay", amount=10)
     h.graph.invoke(h.initial, h.cfg)
-    h.graph.update_state(h.cfg, {"context": {"cap": 5}})
+    h.graph.update_state(h.cfg, {"context": {"cap": 5, "site_domain": "site.test"}})
     result = h.graph.invoke(Command(resume=True), h.cfg)
     assert result["outcome"] == "stopped_safely"
     assert not any(b.actions for b in h.browsers)
@@ -125,3 +127,16 @@ def test_phone_site_uses_online_contact_through_policy_and_browser(tmp_path):
     assert h.browsers[0].actions == ["Open site chat"]
     assert h.records[0]["policy_result"] == "allow"
     assert "555-0100" in result["reply"]
+
+
+def test_real_policy_context_in_domain_allowed_and_over_cap_blocked_even_after_approval(tmp_path):
+    # in-domain, free action: real policy allows without approval
+    h = harness(tmp_path, kind="click", amount=0)
+    h.graph.invoke(h.initial, h.cfg)
+    assert h.records[0]["policy_result"] == "allow"
+    # over-cap offer: Block P1 regardless of any approved row
+    h = harness(tmp_path, kind="accept_offer", amount=30, max_steps=2)
+    h.approved_rows.append({"request_id": "request", "scope": "offer:o1", "status": "approved", "amount": 30})
+    h.graph.invoke(h.initial, h.cfg)
+    assert h.records and all(r["rule_id"] == "P1" for r in h.records)
+    assert not h.browsers[0].actions
