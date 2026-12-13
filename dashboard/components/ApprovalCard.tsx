@@ -7,7 +7,11 @@ import { approvalSummary, getPending, isOverCap, publishMessage, publishReply, s
 import { supabase } from "@/lib/supabase";
 import type { Subscription } from "@/lib/types";
 
-const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const dollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  trailingZeroDisplay: "stripIfInteger",
+});
 const validAmount = /^\d{1,8}(?:\.\d{1,2})?$/;
 
 export default function ApprovalCard() {
@@ -131,22 +135,26 @@ function ApprovalDetails({ approval }: { approval?: PendingApproval }) {
 
   return (
     <section className={`subzero-approval${blocked ? " subzero-approval-blocked" : ""}`} aria-labelledby="subzero-approval-heading">
-      <h2 id="subzero-approval-heading">{blocked ? "Offer refused" : "Waiting for your OK"}</h2>
+      <p className="eyebrow">{blocked ? "Blocked by your cap" : "Your OK is needed"}</p>
+      <h2 id="subzero-approval-heading">
+        {blocked ? "Offer refused" : offer ? "Review this offer" : `Cancel ${service ?? "this subscription"}? This is the final step.`}
+      </h2>
       {blocked ? (
         <>
-          <p>The spending cap is a hard limit. The offer was refused.</p>
-          {!service && <p>To raise it, send “Set my [subscription name] cap to [amount]” in chat.</p>}
+          <p className="approval-copy">
+            {(!approval && refusal?.text) || summary.detail || "Your spending cap is a hard limit. Subzero cannot accept this offer."}
+          </p>
+          {!service && <p className="approval-copy">To raise it, send “Set my [subscription name] cap to [amount]” in chat.</p>}
         </>
       ) : (
-        <>
-          <p>{offer ? `Review the ${service ? `${service} ` : ""}offer before accepting it.` : `Approve to cancel ${service ?? "this subscription"} and turn off renewal.`}</p>
-          {summary.detail && <p>{summary.detail}</p>}
-        </>
+        <p className="approval-copy">
+          {summary.detail || (offer ? "Review the offer before accepting it." : "Approve to cancel and turn off renewal.")}
+        </p>
       )}
       {subscription && (
-        <dl>
-          <div><dt>Monthly price</dt><dd>{dollars.format(subscription.monthly_price)}</dd></div>
-          <div><dt>Spending cap</dt><dd>{dollars.format(subscription.cap)}</dd></div>
+        <dl className="approval-values">
+          <div><dt>Current price</dt><dd>{dollars.format(subscription.monthly_price)} a month</dd></div>
+          <div><dt>Your cap</dt><dd>{dollars.format(subscription.cap)}</dd></div>
         </dl>
       )}
       {screenshot && /^https?:\/\//i.test(screenshot) && (
@@ -158,6 +166,7 @@ function ApprovalDetails({ approval }: { approval?: PendingApproval }) {
           <label htmlFor="subzero-new-cap">New {service} cap in dollars</label>
           <div className="subzero-approval-controls">
             <input
+              className="input"
               id="subzero-new-cap"
               type="text"
               inputMode="decimal"
@@ -166,73 +175,16 @@ function ApprovalDetails({ approval }: { approval?: PendingApproval }) {
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
             />
-            <button type="submit" disabled={!!progress || !amount.trim()}>Set cap</button>
+            <button className="button" type="submit" disabled={!!progress || !amount.trim()}>Set cap</button>
           </div>
         </form>
       )}
       {!blocked && (
         <div className="subzero-approval-controls">
-          <button type="button" disabled={!!progress} onClick={() => void choose("approved")}>Approve</button>
-          <button type="button" disabled={!!progress} onClick={() => void choose("declined")}>Decline</button>
+          <button className="button" type="button" disabled={!!progress} onClick={() => void choose("approved")}>Approve</button>
+          <button className="button-secondary" type="button" disabled={!!progress} onClick={() => void choose("declined")}>Decline</button>
         </div>
       )}
-      <style>{`
-        .subzero-approval {
-          min-width: 0;
-          overflow-wrap: anywhere;
-          padding: 14px 0 0;
-          border-top: 2px solid var(--pending);
-        }
-        .subzero-approval-blocked { border-color: var(--block); }
-        .subzero-approval h2 { color: var(--pending); }
-        .subzero-approval-blocked h2 { color: var(--block); }
-        .subzero-approval p { margin-top: 6px; }
-        .subzero-approval dl {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px 28px;
-          margin: 12px 0 0;
-        }
-        .subzero-approval dt { color: var(--muted); font-size: 13px; }
-        .subzero-approval dd { margin: 0; font-weight: 600; }
-        .subzero-approval-screenshot {
-          display: block;
-          height: auto;
-          max-width: 100%;
-          margin-top: 12px;
-          border: 1px solid var(--line);
-          border-radius: var(--radius);
-        }
-        .subzero-approval-error { font-weight: 600; }
-        .subzero-approval-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-        .subzero-approval label { display: block; font-size: 13px; font-weight: 600; margin-top: 12px; }
-        .subzero-approval form .subzero-approval-controls { margin-top: 4px; }
-        .subzero-approval input {
-          flex: 1 1 100px;
-          min-width: 0;
-          border: 1px solid var(--muted);
-          border-radius: var(--radius);
-          background: var(--surface);
-          color: var(--ink);
-          font: inherit;
-          padding: 8px 10px;
-        }
-        .subzero-approval button {
-          min-height: 44px;
-          padding: 8px 14px;
-          border: 1px solid var(--accent);
-          border-radius: var(--radius);
-          background: var(--accent);
-          color: var(--surface);
-        }
-        .subzero-approval button + button {
-          background: transparent;
-          border-color: var(--muted);
-          color: var(--ink);
-        }
-        .subzero-approval button:not(:disabled) { cursor: pointer; }
-        .subzero-approval button:disabled { background: transparent; color: var(--muted); border-color: var(--line); }
-      `}</style>
     </section>
   );
 }

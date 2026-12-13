@@ -388,3 +388,7 @@ Gotchas: Waiting for a human has no deadline. Each active turn closes its span, 
 ## 2026-12-13 rcvgonzales: call-only phone number wired (answers review on #41)
 - Built: `SiteAdapter.phone_from(obs)` (pure: tel: link, else phone-shaped text), `phone_finder` (one vault-logged-in browser, opens `route_url`, closes), `loop_parts` passes `find_phone` only for sites with no online route. `Dependencies.find_phone` in agent/loop.py (small edit, Shyam's file): called once at step 0; failure means no number, still `stopped_safely`. `MockGymAdapter.route_url` = /{slug}/cancel/route (Sumanth's file, 1 line).
 - Test: tests/contract/test_call_only_phone.py goes through POST /chat. Chat and email sites are unchanged (no finder).
+
+### 2026-12-13 | shyam-1905 | Figma dashboard | DONE
+What: Applied Figma node 1-3 to the live dashboard, including the responsive chat, ledger, approval and refusal, browser, activity, and past runs. Verified runs show renewal-off receipts with the data already returned for past runs.
+Tests: Dashboard lint and production build passed. Compared all six states against the Figma prototype at 1280px and 360px using intercepted fixtures on port 3005. Checked keyboard focus, reduced motion, overflow, and the absence of an Approve button for over-cap offers.

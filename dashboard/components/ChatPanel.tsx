@@ -84,9 +84,19 @@ export default function ChatPanel() {
   }
 
   return (
-    <section className="panel subzero-chat" aria-labelledby="subzero-chat-heading">
-      <h2 id="subzero-chat-heading">Chat</h2>
-      <div className="subzero-chat-log" ref={conversation} role="log" aria-label="Conversation" tabIndex={messages.length ? 0 : undefined}>
+    <section className="subzero-chat" aria-labelledby="subzero-chat-heading">
+      <header className="section-heading">
+        <p className="eyebrow">Conversation</p>
+        <h2 id="subzero-chat-heading">Chat</h2>
+      </header>
+      <div
+        className="subzero-chat-log"
+        data-empty={!messages.length}
+        ref={conversation}
+        role="log"
+        aria-label="Conversation"
+        tabIndex={messages.length ? 0 : undefined}
+      >
         {messages.length ? (
           <ol>
             {messages.map((message, index) => (
@@ -97,93 +107,35 @@ export default function ChatPanel() {
             ))}
           </ol>
         ) : (
-          <p className="muted">Tell Subzero what you’d like to cancel or ask for an update.</p>
+          <div className="empty-chat">
+            <h3>What should I cancel?</h3>
+            <p>Tell me the service and your spending cap. I’ll show every step before anything changes.</p>
+          </div>
         )}
       </div>
-      <p className="subzero-chat-progress" role="status">{progress}</p>
+      <p className="subzero-chat-progress" role="status">
+        {progress && <><span aria-hidden="true" />{progress}</>}
+      </p>
       {error && <p className="subzero-chat-error" role="alert">{error}</p>}
-      <div className="subzero-chat-suggestions">
-        {suggestions.map((text) => (
-          <button key={text} type="button" disabled={!!progress} onClick={() => void send(text)}>{text}</button>
-        ))}
-      </div>
-      <form onSubmit={submit}>
-        <label htmlFor="subzero-chat-message">Message</label>
-        <div className="subzero-chat-composer">
+      <div className="subzero-chat-controls">
+        <div className="subzero-chat-suggestions">
+          {suggestions.map((text) => (
+            <button key={text} type="button" disabled={!!progress} onClick={() => void send(text)}>{text}</button>
+          ))}
+        </div>
+        <form className="subzero-chat-composer" onSubmit={submit}>
+          <label className="sr-only" htmlFor="subzero-chat-message">Message Subzero</label>
           <input
+            className="input"
             id="subzero-chat-message"
+            placeholder="Tell Subzero what to cancel"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             disabled={!!progress}
           />
-          <button type="submit" disabled={!!progress || !draft.trim()}>Send</button>
-        </div>
-      </form>
-      <style>{`
-        .subzero-chat { min-width: 0; }
-        .subzero-chat-log {
-          margin: 12px 0 0;
-          min-height: 112px;
-          max-height: 340px;
-          overflow: auto;
-          overflow-wrap: anywhere;
-        }
-        .subzero-chat-log ol { display: grid; gap: 14px; list-style: none; margin: 0; padding: 0; }
-        .subzero-chat-log li { max-width: 90%; }
-        .subzero-chat-log li span { display: block; font-size: 13px; color: var(--muted); }
-        .subzero-chat-log p { white-space: pre-wrap; }
-        .subzero-chat-log .subzero-chat-user {
-          justify-self: end;
-          text-align: right;
-          font-weight: 600;
-          border-right: 2px solid var(--line);
-          padding-right: 10px;
-        }
-        .subzero-chat-progress:not(:empty), .subzero-chat-error { margin-top: 12px; }
-        .subzero-chat-progress { color: var(--muted); font-size: 14px; }
-        .subzero-chat-error { color: var(--ink); font-weight: 600; }
-        .subzero-chat-suggestions {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 0 16px;
-          border-top: 1px solid var(--line);
-          padding-top: 6px;
-          margin-top: 14px;
-        }
-        .subzero-chat-suggestions button {
-          background: transparent;
-          border: 0;
-          color: var(--accent);
-          min-height: 40px;
-          padding: 0;
-          text-decoration: underline;
-          text-underline-offset: 3px;
-        }
-        .subzero-chat form label { display: block; font-size: 13px; font-weight: 600; margin: 2px 0 4px; }
-        .subzero-chat-composer { display: flex; gap: 8px; }
-        .subzero-chat-composer input {
-          flex: 1;
-          width: 0;
-          min-width: 0;
-          min-height: 44px;
-          border: 1px solid var(--muted);
-          border-radius: var(--radius);
-          background: var(--surface);
-          color: var(--ink);
-          font: inherit;
-          padding: 8px 10px;
-        }
-        .subzero-chat-composer button {
-          background: var(--accent);
-          color: var(--surface);
-          border: 1px solid transparent;
-          border-radius: var(--radius);
-          padding: 8px 14px;
-        }
-        .subzero-chat button:not(:disabled) { cursor: pointer; }
-        .subzero-chat button:disabled { color: var(--muted); }
-        .subzero-chat-composer button:disabled { background: var(--bg); border-color: var(--line); }
-      `}</style>
+          <button className="button" type="submit" disabled={!!progress || !draft.trim()}>Send</button>
+        </form>
+      </div>
     </section>
   );
 }
