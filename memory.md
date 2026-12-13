@@ -333,3 +333,9 @@ What: The dashboard lists tracked subscriptions from GET /ledger with a monthly 
 Files: `dashboard/components/LedgerTable.tsx`, `dashboard/lib/realtime.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
 Interface: `useRealtimeTable(table, onChange)` calls back with the Supabase change payload for inserts, updates, and deletes on the named public table.
 Gotchas: The live agent allows port 3000 by default. Set the agent's `DASHBOARD_ORIGIN` to the dashboard origin when using a different port. The ledger branch's dev server uses 3002.
+
+### 2026-12-13 | shyam-1905 | T068 | DONE
+What: Polished the responsive dashboard shell, added a 15-second agent health check, and documented local startup, Supabase Realtime, and Vercel setup with an anon-only dashboard environment.
+Files: `dashboard/app/page.tsx`, `dashboard/app/layout.tsx`, `dashboard/app/globals.css`, `dashboard/app/icon.svg`, `dashboard/components/AgentStatus.tsx`, `dashboard/README.md`, `dashboard/.env.example`, `specs/001-cancel-subscription-agent/tasks.md`.
+Verification: Build and lint passed after rebasing onto main with ledger and activity merged. The three companion PRs passed together in a temporary preview with live GET-only API checks, keyboard focus, and no axe violations at 360px, 900px, and 1280px. A local approval fixture passed at 360px.
+Gotchas: The live API allowed origin port 3000. Browser testing on 3004 used a test-only CORS override. Chat PR #28 remained open at the end of the 25-minute wait. The public Vercel deployment is pending.
