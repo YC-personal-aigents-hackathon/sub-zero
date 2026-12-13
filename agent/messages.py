@@ -19,5 +19,15 @@ def over_cap_message(service: str, price, cap) -> str:
             f"Say 'set cap to ${suggested:f}' if you want me to consider it.")
 
 
-def final_cancel_message(service: str, summary: str) -> str:
-    return f"Cancel {service}? {summary}. Reply YES."
+DEFAULT_CANCEL_SUMMARY = "This will cancel your membership and stop future renewals"
+
+
+def final_cancel_message(service: str, summary: str | None = None) -> str:
+    """Approval request for the final cancel. The summary is plain wording written by us; the
+    model's raw browser instruction (e.g. "click B2") must never be shown to the user."""
+    return f"Cancel {service}? {summary or DEFAULT_CANCEL_SUMMARY}. Reply YES."
+
+
+def offer_approval_message(service: str, price, cap) -> str:
+    """Approval request for a retention offer that is within the cap."""
+    return f"{service} offers ${_g(price)}/mo, within your ${_g(cap)} cap. Accept the offer? Reply YES."

@@ -99,6 +99,8 @@ def web_chat(body: ChatIn, authorization: Optional[str] = Header(default=None)) 
         raise HTTPException(status_code=400, detail="text is required")
     try:
         return chat_fn(CHANNEL, user_id, body.text)
+    except HTTPException:
+        raise  # the agent's own 400/404/409 are the real answer
     except Exception:
         raise HTTPException(status_code=502, detail="agent unavailable")
 
