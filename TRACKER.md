@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-13 21:47 UTC · main at `38adbb2 T040: Evaluate cancellation variants with split metrics and TraceRoot artifacts (#14)`_
+_Updated 2026-12-13 21:48 UTC · main at `3ad72ed Add team tracker (tasks, owners, PRs); PR monitor refreshes it after each merge`_
 
 **Overall: 26/62 tasks done (41%)**
 
