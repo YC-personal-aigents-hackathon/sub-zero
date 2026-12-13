@@ -107,3 +107,8 @@ What: Web chat no longer trusts a client-sent user ID (review by shyam-1905). `P
 Files: `channels/web.py`, `channels/photon.py`, `tests/unit/test_channels.py`, `uv.lock`.
 Interface: cliu78: dashboard chat calls `/web/session` once, keeps the token, polls `/web/messages`. shyam-1905: use the `user_id` that `/chat` receives (server-derived) when calling `channels.web.send`.
 Gotchas: Sessions and outbox are in memory (lost on restart). Personal WhatsApp is not released by Photon, so attachments fail there; images work only on the iMessage line.
+
+### 2026-12-13 | rcvgonzales | T031 | CHANGED
+What: Image attachment sent to the iMessage line (teammate's number, with their OK): upload + attachment send accepted by Photon, status `dispatched`, no failure. Visual confirmation on the phone still pending.
+Files: `research.md` R2.
+Gotchas: rcvgonzales cannot use their own iMessage (Apple ID issue), so iMessage tests go through a teammate's number.
