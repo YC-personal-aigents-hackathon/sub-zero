@@ -159,8 +159,9 @@ class Service:
             changed = self.store.update("approvals", {"status": decision, "channel": channel, "decided_at": now()}, id=approval_id, status="pending")
             if not changed:
                 raise HTTPException(409, "Approval already decided")
-            result = graph.invoke(Command(resume=decision == "approved"), cfg)
-            return self.response(request["id"], result)
+            with trace.resume_request(request["id"], snapshot.values.get("traceparent")):
+                result = graph.invoke(Command(resume=decision == "approved"), cfg)
+                return self.response(request["id"], result)
 
     def chat(self, body):
         with self.lock:
@@ -200,10 +201,16 @@ class Service:
                         return self.response(active[0]["id"], {})
                     request = {"id": str(uuid4()), "subscription_id": s["id"], "channel": body.channel, "state": "running"}
                     graph = self.graph(request, s)
-                    self.store.insert("cancel_requests", request)
-                    result = graph.invoke({"request_id": request["id"], "goal": f"Cancel {s['service']} and verify renewal off", "context": {"cap": s["cap"], "site_domain": s["site_domain"]}},
-                                          {"configurable": {"thread_id": request["id"]}, "recursion_limit": 300})
-                    return self.response(request["id"], result)
+                    with trace.request(request["id"]) as trace_id:
+                        request["trace_url"] = trace.trace_url(trace_id)
+                        self.store.insert("cancel_requests", request)
+                        result = graph.invoke(
+                            {"request_id": request["id"], "traceparent": trace.traceparent(),
+                             "goal": f"Cancel {s['service']} and verify renewal off",
+                             "context": {"cap": s["cap"], "site_domain": s["site_domain"]}},
+                            {"configurable": {"thread_id": request["id"]}, "recursion_limit": 300},
+                        )
+                        return self.response(request["id"], result)
             return {"reply": reply, "request_id": None, "pending_approval": None}
 
 

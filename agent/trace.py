@@ -8,17 +8,24 @@ from contextlib import contextmanager
 from decimal import Decimal
 import hashlib
 import json
+import os
 import re
 from threading import Lock
 from uuid import UUID
 
 from opentelemetry import trace as otel
+from opentelemetry.context import Context
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 import traceroot
 from traceroot import Integration, observe
-from traceroot.constants import SDK_VERSION, TRACEROOT_TRACER_NAME, SpanKind
+from traceroot.constants import DEFAULT_HOST_URL, SDK_VERSION, TRACEROOT_TRACER_NAME, SpanKind
 from traceroot.span_attributes import SpanAttributes as Attr
 
+from agent import config
+
 _ready = False
+_client = None
+_propagator = TraceContextTextMapPropagator()
 _lock = Lock()
 _ACTIONS = {
     "open", "navigate", "observe", "login", "click", "type", "reload", "verify", "close",
@@ -69,11 +76,11 @@ def _redact(attributes):
 
 
 def init() -> None:
-    global _ready
+    global _ready, _client
     with _lock:
         if not _ready:
-            traceroot.initialize(integrations=[Integration.LANGCHAIN, Integration.OPENAI],
-                                 redact=_redact)
+            _client = traceroot.initialize(integrations=[Integration.LANGCHAIN, Integration.OPENAI],
+                                           redact=_redact)
             _ready = True
 
 
@@ -87,10 +94,10 @@ def start_request(request_id: str) -> None:
 
 
 @contextmanager
-def _span(name, kind):
+def _span(name, kind, *, context=None):
     tracer = otel.get_tracer(TRACEROOT_TRACER_NAME, SDK_VERSION)
     # Exceptions can include browser URLs and filled fields. Propagate without recording text.
-    with tracer.start_as_current_span(name, attributes={Attr.SPAN_TYPE: kind},
+    with tracer.start_as_current_span(name, context=context, attributes={Attr.SPAN_TYPE: kind},
                                       record_exception=False, set_status_on_exception=False) as span:
         try:
             yield
@@ -103,10 +110,44 @@ def _span(name, kind):
 
 @contextmanager
 def request(request_id: str):
-    """Scope a whole cancellation. Yield the current trace ID, or None when disabled."""
-    with _span("cancel.request", SpanKind.AGENT):
+    """Start a distinct cancellation trace even when a transport span is active."""
+    with _span("cancel.request", SpanKind.AGENT, context=Context()):
         start_request(request_id)
         yield traceroot.get_current_trace_id()
+
+
+def trace_url(trace_id: str | None) -> str | None:
+    """Link only recorded, hosted traces. Never copy a key or a custom endpoint into the ledger."""
+    project = os.getenv("TRACEROOT_PROJECT_ID", "")
+    span = otel.get_current_span()
+    if (_client is None or not _client.enabled or _client.host_url.rstrip("/") != DEFAULT_HOST_URL
+            or not span.is_recording() or not span.get_span_context().trace_flags.sampled
+            or not re.fullmatch(r"[0-9a-f]{32}", trace_id or "")
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}", project)
+            or project == _client.api_key or project in config.known_credentials()):
+        return None
+    return f"{DEFAULT_HOST_URL}/projects/{project}/traces?traceId={trace_id}"
+
+
+def traceparent() -> str | None:
+    """Checkpoint only the W3C parent IDs and flags, never baggage or live objects."""
+    carrier = {}
+    _propagator.inject(carrier)
+    return carrier.get("traceparent")
+
+
+@contextmanager
+def resume_request(request_id: str, parent: str | None):
+    """Continue the original trace across workers and arbitrarily long approval waits."""
+    context = _propagator.extract({"traceparent": parent} if isinstance(parent, str) else {})
+    if not otel.get_current_span(context).get_span_context().is_valid:
+        # Legacy checkpoints still work. Do not fabricate a second request root.
+        yield
+        return
+    with _span("cancel.resume", SpanKind.AGENT, context=context):
+        start_request(request_id)
+        step("approval_resolved")
+        yield
 
 
 def _emit(name, fields):
@@ -145,4 +186,5 @@ def cap_change(old_cap: Decimal | float, new_cap: Decimal | float) -> None:
     _emit("policy.cap_change", {"action": "update_cap", "old_cap": old_cap, "new_cap": new_cap})
 
 
-__all__ = ["init", "request", "start_request", "step", "block", "cap_change", "observe"]
+__all__ = ["init", "request", "start_request", "trace_url", "traceparent", "resume_request",
+           "step", "block", "cap_change", "observe"]

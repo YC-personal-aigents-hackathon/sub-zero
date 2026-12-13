@@ -322,3 +322,10 @@ Tests: `pytest tests/unit/test_credential_leak.py tests/integration/test_mocksit
 What: Added the activity timeline with a 50-row initial read and Supabase Realtime inserts. Refusals show the rule and reason. The live browser uses the most recent HTTPS viewer URL, shows the current step, and hides when that request finishes. Past runs show the service, start time, result, and available HTTPS replay links.
 Files: `dashboard/components/Timeline.tsx`, `dashboard/components/LiveView.tsx`, `dashboard/components/Replays.tsx`, `dashboard/lib/format.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
 Gotchas: The live anon schema has both URL columns, but the two finished rows checked had neither URL saved. T048's agent-side URL writes are pending. The agent also needs to emit a new `viewer_url` when it opens a fresh session after approval.
+
+### 2026-12-13 14:34 | cliu78 | T023 | DONE
+What: Each new cancellation starts one TraceRoot trace. The API stores the hosted link at insertion. Approval replies from either channel continue under the same root after a LangGraph interrupt, even on a different worker.
+Files: agent/api.py, agent/loop.py, agent/trace.py, tests/contract/test_request_trace.py, .env.example, AGENTS.md, specs/001-cancel-subscription-agent/tasks.md.
+Interface: Set TRACEROOT_PROJECT_ID to the ID from the hosted dashboard URL to enable trace_url in the ledger, request view and replays. Only the W3C traceparent is checkpointed. No schema change.
+Tests: 328 passed in the offline suite. Added another multi-approval case and all 30 focused trace and API tests passed. Used an in-memory exporter and checkpointer.
+Gotchas: Waiting for a human has no deadline. Each active turn closes its span, so use ledger timestamps for total elapsed time. Disabled or unconfigured tracing leaves the link empty. Notte recording links remain separate.
