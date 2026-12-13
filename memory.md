@@ -162,3 +162,9 @@ Gotchas: `Dependencies.approved_rows(request_id)` must return approved Approval 
 What: "Track IronGym, $40/mo, my cap is $20" now creates a Subscription through `/chat`. `agent/track.py` validates, asks for missing price or cap, refuses duplicates per user, and fills `site_domain` (hostname of `MOCKSITE_URL`) and `adapter` (slugged service name). One hook added in `agent/api.py` (`parsed.name == "track"`), which is shyam-1905's file: small change, please skim. The parser also accepts "Track X" alone and "a $20 cap".
 Files: `agent/track.py`, `agent/intent.py`, `agent/api.py` (3 lines), `tests/unit/test_track.py`, `tests/unit/test_intent.py`, `tests/contract/test_api.py`.
 Gotchas: `site_domain` must match the real mock site host (policy P4); sumanthvelagala, confirm `MOCKSITE_URL` is what the browser opens. The virtual card comes from the DB trigger on `subscriptions.cap`.
+
+### 2026-12-13 | rcvgonzales | T035 | CHANGED
+What: `channels/router.py` gives the agent one `send(user_id, text, image_ref) -> bool` that routes `web-...` ids to `channels.web` and everything else to `channels.photon`; failures are logged without content and return False.
+Files: `channels/router.py`, `tests/unit/test_router.py`.
+Interface: shyam-1905: pass `channels.router.send` as the `send` service for `approval.py` / the loop. Review notes on merged #8: (1) no production `dependency_factory` exists yet, so `/chat` cancel raises in a real run (only tests build deps); (2) `services.send(..., None)` never sends the approval screenshot link, so the approval message has no screenshot (PRD wants summary plus screenshot); (3) `send` return value is ignored, so a failed delivery leaves the approval silently unseen.
+Needs: T035 rehearsal (full demo cancel approved from a phone) waits on a real dependency factory (browser, ledger, send).
