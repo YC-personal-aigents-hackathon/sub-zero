@@ -46,7 +46,7 @@ Each owner pushes a stub with signatures and docstrings before filling it in, so
 | Module | Owner | Used by | Signature (stub first) |
 |---|---|---|---|
 | `agent/ledger.py` | cliu78 | all | CRUD for Subscription, CancelRequest, ActionLog, Approval, Offer, Receipt |
-| `agent/trace.py` | cliu78 | all | `with trace.request(id) as trace_id` or `start_request(id)` inside an existing span, `step(name, **attrs)`, `block(rule_id, action)`, `cap_change(old_cap, new_cap)` |
+| `agent/trace.py` | cliu78 | all | `with trace.request(id) as trace_id`, `trace_url(trace_id)`, `traceparent()`, `with trace.resume_request(id, parent)`, `start_request(id)`, `step(name, **attrs)`, `block(rule_id, action)`, `cap_change(old_cap, new_cap)` |
 | `agent/browser.py` | sumanthvelagala | loop, verify | `open`, `observe`, `act`, `screenshot`, `reload`, `viewer_url`, `close` |
 | `adapters/base.py` | sumanthvelagala | loop, verify | see `contracts/site-adapter.md` |
 | `supabase/migrations/` + `events` table | cliu78 | agent, dashboard | schema in data-model.md; agent writes `events`, dashboard reads via Realtime |
@@ -102,6 +102,7 @@ Filled in as the code lands (owner of each module adds their command here):
 - Reviewer: `python -m eval.reviewer` reads the newest completed v1 seen-failures.json only. Pass a specific file to pin the run and `--lessons PATH.md` for a preview. Actionable failures need MODEL_REVIEWER and OPENAI_API_KEY. The existing loop rereads agent/lessons.md on each proposal.
 - Harbor public comparison runs via `python -m eval.bench --commands` and `--run` (cliu78). See [the T058 instructions](eval/README.md#reproduce). Keep the six organizer tasks separate from both the public comparison and the T040 fixtures.
 - Trace checks run offline with `PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run pytest -q tests/unit/test_trace.py`. Pass a request UUID, an action kind and numeric caps. The TraceRoot exporter omits raw model payloads, free text and arbitrary metadata. Run evaluation in a separate process if its text artifacts are needed.
+- T023 request links use the optional `TRACEROOT_PROJECT_ID` from the hosted dashboard path `/projects/<id>/traces`. The API inserts the link with the request when hosted tracing is enabled and sampled. Otherwise `trace_url` stays null. The initial span closes when the graph returns or pauses. Each approval resumes as a child of that same root via the checkpoint's W3C `traceparent`. Use the ledger timestamps for elapsed time including the human wait. Run `tests/contract/test_request_trace.py` to check both channels and a worker restart offline.
 - Scenarios to prove it works: `specs/001-cancel-subscription-agent/quickstart.md`
 
 ## Gotchas known so far

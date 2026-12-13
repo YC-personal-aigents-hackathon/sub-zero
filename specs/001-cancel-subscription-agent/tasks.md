@@ -60,14 +60,14 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 **Independent Test**: quickstart.md scenario 1 against the baseline mock site, approving through the web button
 
 - [x] T015 [P] [US1] Implement intent parsing in `agent/intent.py` (track, cancel, status, update_cap, unknown) using config key `MODEL_LOOP`; unknown intents return a clarifying question (FR-003); `update_cap` updates `Subscription.cap` and the virtual card limit only on an explicit user command and logs it (FR-011)
-- [ ] T016 [P] [US1] Implement `agent/verify.py`: reload `billing_url` via `agent/browser.py`, call the adapter's `renewal_state`, pass only if renewal is off and no renewal date; return evidence text (FR-018)
+- [x] T016 [P] [US1] Implement `agent/verify.py`: reload `billing_url` via `agent/browser.py`, call the adapter's `renewal_state`, pass only if renewal is off and no renewal date; return evidence text (FR-018)
 - [x] T017 [P] [US1] Unit test `tests/unit/test_verify.py`: passes on "renewal: off", fails when a renewal date is present, fails on missing text
 - [x] T018 [US1] Implement the agent as a LangGraph `StateGraph` in `agent/loop.py` per research.md R3b: `observe` and `propose` call `MODEL_LOOP` with observation + goal + `agent/lessons.md`; `policy` is a plain-code node calling `agent/policy.py`; `execute` runs via `agent/browser.py` and logs an ActionLog row with `ActionLog.policy_result`; emit a step span and an `events` row; at the final confirm step route to `await_approval`
 - [x] T019 [US1] Implement `agent/approval.py` and the `await_approval` node: create an Approval row (`Approval.scope` = `final_cancel`, `Approval.status` = `pending`) with summary and screenshot, set `Subscription.status` to `cancel-pending`, call LangGraph `interrupt()` (checkpointed with `PostgresSaver`), and resume with `Command(resume=...)` on yes/no; no time limit (spec clarification). On approval, open a fresh browser session, re-navigate to the confirm step, re-check page state, then click (research.md R4)
 - [x] T020 [US1] Implement receipt creation in `agent/verify.py` (service, time, steps, offers declined, approval timestamps) and set `Subscription.status` to `cancelled` only when verification passes, otherwise back to `active` with the user told (FR-007, FR-017)
 - [x] T021 [US1] Wire `/chat`, `/approve` and `/requests/{id}` in `agent/api.py` to intent, loop, approval and verify; set `CancelRequest.state` and `CancelRequest.outcome` (`pass`/`fail`/`stopped_safely`) correctly, including the no-online-route case (FR-025)
 - [x] T022 [US1] Integration test `tests/integration/test_cancel_irongym.py` using a scripted fake model: cancel runs to approval, approve, renewal verified, receipt returned, ledger `cancelled`
-- [ ] T023 [US1] Add trace spans around the full request (one root span per CancelRequest) so `trace_url` can be stored on the request
+- [x] T023 [US1] Add trace spans around the full request (one root span per CancelRequest) so `trace_url` can be stored on the request
 
 **Checkpoint**: Cancel works end to end with the approval button; this is the MVP
 
@@ -141,10 +141,11 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T046 [US5] Add the ledger table to `dashboard/` (service, price, cap, status, history) reading Supabase with the anon key and updating through Realtime
 - [x] T047 [US5] Add the live browser iframe in `dashboard/` from the `viewer_url` event; hide it when the session ends
 - [x] T048 [US5] List finished runs in the dashboard with recording and trace links when available
-  - [ ] Store recording and trace URLs on `CancelRequest` after each run using Notte and `agent/trace.py`
+  - [x] Store the TraceRoot link on `CancelRequest` when hosted tracing and the project ID are configured (T023)
+  - [ ] Store the Notte recording URL on `CancelRequest` after each run
 - [x] T066 [P] [US5] Dashboard approval card in `dashboard/`: show pending `approvals` rows (summary, screenshot, scope) via Realtime with Approve and Decline buttons calling `/approve`; over-cap offers show the hard-limit refusal and no Approve button
 - [x] T067 [P] [US5] Dashboard policy timeline in `dashboard/`: stream the `events` table (steps, blocks with rule id, approvals) so every P1 to P5 block is visible during the demo
-- [ ] T068 [US5] Dashboard run and deploy notes: `dashboard/README.md`, `.env.example` (`NEXT_PUBLIC_SUPABASE_URL`, anon key only, `NEXT_PUBLIC_AGENT_API_URL`), agent `DASHBOARD_ORIGIN` for CORS, and a reachable URL for the demo (anon key only; never the service-role key)
+- [x] T068 [US5] Dashboard run and deploy notes: `dashboard/README.md`, `.env.example` (`NEXT_PUBLIC_SUPABASE_URL`, anon key only, `NEXT_PUBLIC_AGENT_API_URL`), agent `DASHBOARD_ORIGIN` for CORS, and a reachable URL for the demo (anon key only; never the service-role key)
 
 **Checkpoint**: Dashboard usable on stage
 
