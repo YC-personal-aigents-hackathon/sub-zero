@@ -96,7 +96,8 @@ Filled in as the code lands (owner of each module adds their command here):
 - Tracker: `python3 scripts/tracker.py` then open `tracker/index.html` (PR monitor refreshes it after each merge)
 - Mock sites: `python -m mocksites.server` (sumanthvelagala)
 - Agent API: `uvicorn agent.api:app` (shyam-1905)
-- Tests: `pytest` (rcvgonzales)
+- Tests: `PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run pytest -q` (rcvgonzales). Single tests and what each proves: [tests/README.md](tests/README.md). CI runs the same on every PR.
+- Photon listener: `python -m channels.photon` (rcvgonzales). Run order and the phone demo script: [channels/README.md](channels/README.md)
 - Eval: `python -m eval.run_eval --version v1` or `--version v2` (cliu78). See [eval/README.md](eval/README.md). Each run saves split metrics, a local TraceRoot artifact and a separate `seen-failures.json` for T041. The built-in driver runs scripted interactions through the team graph. Use `--source team` to require the site registry or manifests.
 - Reviewer: `python -m eval.reviewer` reads the newest completed v1 seen-failures.json only. Pass a specific file to pin the run and `--lessons PATH.md` for a preview. Actionable failures need MODEL_REVIEWER and OPENAI_API_KEY. The existing loop rereads agent/lessons.md on each proposal.
 - Harbor public comparison runs via `python -m eval.bench --commands` and `--run` (cliu78). See [the T058 instructions](eval/README.md#reproduce). Keep the six organizer tasks separate from both the public comparison and the T040 fixtures.

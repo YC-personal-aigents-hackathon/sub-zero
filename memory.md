@@ -209,6 +209,11 @@ Interface: `agent/policy.effective_price(action) -> Decimal | None` is now liste
 What: `SUPABASE_DB_URL` works through the Session pooler (`aws-0-us-east-2.pooler.supabase.com:5432`, user `postgres.<ref>`); the direct `db.<ref>` host is IPv6-only and fails on most wifi. Ran `PostgresSaver.setup()` (creates `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` in `public`) and enabled RLS on them. Added `supabase/migrations/0002_checkpoint_rls.sql`.
 Needs: teammates get the DB URL privately. URL-encode special characters in the password.
 
+### 2026-12-13 | rcvgonzales | runbook, CI | DONE
+What: `channels/README.md` has the run order (mock sites, API, Photon listener, dashboard), Photon gotchas and the phone demo script for the T035 rehearsal with expected replies. `AGENTS.md` "Run and test" now points to it and to `tests/README.md`. New `.github/workflows/tests.yml` runs the suite on every PR and push to `main` (`uv sync --frozen`, offline env flags).
+Files: `channels/README.md`, `AGENTS.md`, `.github/workflows/tests.yml`.
+Gotchas: Keep `uv.lock` in step with `pyproject.toml` or CI fails at `uv sync --frozen`.
+
 ### 2026-12-13 13:05 | sumanthvelagala | T009 T010 | CHANGED
 What: Interface stubs for the Notte browser wrapper and the site-adapter base. Types are real (Element, Observation, Action, ActResult, RenewalState); Browser methods raise NotImplementedError until T009 lands.
 Files: `agent/browser.py`, `adapters/base.py`, `agent/__init__.py`, `adapters/__init__.py`.
