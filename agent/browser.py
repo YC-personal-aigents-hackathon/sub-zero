@@ -68,6 +68,9 @@ class Observation:
     text: str                        # whole page as markdown (includes content outside a modal)
     elements: List[Element] = field(default_factory=list)  # actionable elements; only the modal's if one is open
     modal_open: bool = False
+    captcha_present: bool = False    # a "prove you're human" check is on the page (reCAPTCHA/hCaptcha/Turnstile
+    # frame or "verify you are human" text). We never solve it ourselves: the loop should
+    # hand over to the user via viewer_url(), or end the run as stopped_safely.
     testids: Dict[str, str] = field(default_factory=dict)  # every data-testid on the page -> its text, read
     # from the DOM by code (e.g. {"renewal-state": "renewal: off", "offer-price": "$30.00/mo"}).
     # Adapters parse these (renewal_state, offer_price) with no browser and no model.
@@ -118,6 +121,8 @@ class Browser:
         backend: Literal["local", "cloud"] = "cloud",
         headless: bool = True,
         vault_id: Optional[str] = None,      # Notte vault holding this subscription's login
+        solve_captchas: bool = False,        # Notte cloud solves captchas by default; we switch it OFF
+        # (trust rule: a human answers a human check). Leave False unless the user explicitly opts in.
         idle_timeout_min: int = 10,
         max_duration_min: int = 30,
     ) -> None:
@@ -152,7 +157,8 @@ class Browser:
         raise NotImplementedError
 
     def viewer_url(self) -> Optional[str]:
-        """Live viewer link (cloud only; None for local). Valid only while the session is open."""
+        """Live viewer link (cloud only; None for local). Valid only while the session is open.
+        Also the hand-over link: the user can click in it to solve a captcha or type a code."""
         raise NotImplementedError
 
     def recording_url(self) -> Optional[str]:

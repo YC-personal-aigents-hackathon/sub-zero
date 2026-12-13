@@ -50,3 +50,8 @@ What: Interface fixes after the LangGraph decision. `Observation` gains `testids
 Files: `agent/browser.py`, `adapters/base.py`.
 Interface: register our types with the checkpointer: `JsonPlusSerializer(allowed_msgpack_modules=agent.browser.CHECKPOINT_TYPES)` (unregistered types round-trip today but LangGraph warns they will be blocked). T017 (verify unit test) can build `Observation(url, title, text, testids={"renewal-state": "renewal: off"})` directly.
 Gotchas: never put a `Browser` in LangGraph state (live session, not serialisable, expires during the approval wait). Browser calls block: from async FastAPI use `asyncio.to_thread`.
+
+### 2026-12-13 13:35 | sumanthvelagala | T009 | CHANGED
+What: Captcha handling in the browser interface. `Observation.captcha_present: bool`; `Browser(solve_captchas=False)` by default (Notte cloud solves them by default; we turn it off for the trust rule).
+Files: `agent/browser.py`.
+Interface: when `captcha_present` is True the graph should not try to click through: send the user `browser.viewer_url()` to solve it themselves, or end as `stopped_safely`.
