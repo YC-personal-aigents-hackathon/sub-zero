@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass
 from typing import Callable, Literal, Optional
 
-IntentName = Literal["track", "cancel", "status", "update_cap", "unknown"]
+IntentName = Literal["track", "cancel", "status", "update_cap", "deals", "unknown"]
 
 CLARIFY = (
     "I can track a subscription (\"Track IronGym, $40/mo, my cap is $20\"), "
@@ -120,12 +120,18 @@ def _rule_parse(text: str) -> Optional[Intent]:
         return Intent("status", service=_clean_service(m.group(1)))
     if re.match(r"\s*(?:status|my status|what(?:'?s| is) my status|my subscriptions|list|show)\s*[.!?]*\s*$", t, re.I):
         return Intent("status")
+    if re.search(r"\b(?:deals?|coupons?|discounts?|promos?|promotions?|cheaper|groupon|alternatives?)\b", t, re.I):
+        # Groupon and ClassPass can be marketplaces/sources, not the subscription being compared.
+        # Remove a trailing marketplace phrase so "deals for IronGym on Groupon" keeps IronGym.
+        target_text = re.sub(r"\s+(?:on|via|from)\s+(?:Groupon|ClassPass)\s*[.!?]*\s*$", "", t, flags=re.I)
+        m = re.search(rf"\b(?:for|on|at|from)\s+{_NAME}\s*[.!?]*\s*$", target_text, re.I)
+        return Intent("deals", service=_clean_service(m.group(1)) if m else None)
     return None
 
 
 def _from_dict(d: dict) -> Intent:
     name = d.get("intent")
-    if name not in {"track", "cancel", "status", "update_cap"}:
+    if name not in {"track", "cancel", "status", "update_cap", "deals"}:
         return Intent("unknown", clarification=CLARIFY)
     def f(k):
         v = d.get(k)
@@ -150,7 +156,7 @@ def openai_classifier(model: Optional[str] = None) -> LLMClassifier:
     model = model or os.environ["MODEL_LOOP"]
     system = (
         "Classify the user's message for a subscription-cancellation agent. Reply with JSON only: "
-        '{"intent": "track|cancel|status|unknown", "service": str|null, '
+        '{"intent": "track|cancel|status|deals|unknown", "service": str|null, '
         '"monthly_price": number|null, "cap": number|null}. '
         "Never output a cap change; cap changes are handled elsewhere."
     )
