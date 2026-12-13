@@ -120,7 +120,18 @@ def test_track_then_status_through_chat(tmp_path):
     row = [s for s in store.tables["subscriptions"] if s["user_ref"] == "newuser"][0]
     assert (row["service"], row["monthly_price"], row["cap"], row["status"]) == ("NetBox", 15.0, 15.0, "active")
     assert [s["service"] for s in client.get("/ledger").json() if s["service"] == "NetBox"] == ["NetBox"]
+    status = chat(client, "What is my status?", user="newuser").json()["reply"]
+    assert "NetBox: $15.00/month; cap $15.00; active." in status
+    assert "monthly_price" not in status and "history" not in status and "{" not in status
+    specific = chat(client, "Status of NetBox", user="newuser").json()["reply"]
+    assert "NetBox" in specific and "IronGym" not in specific
     # missing fields: asks, creates nothing
     n = len(store.tables["subscriptions"])
     assert "spending cap" in chat(client, "Track Foo, $9/mo", user="newuser").json()["reply"]
     assert len(store.tables["subscriptions"]) == n
+
+
+def test_status_for_user_without_subscriptions_is_plain_language(tmp_path):
+    client, store, _ = client_for(tmp_path)
+    reply = chat(client, "What's my status?", user="newuser").json()["reply"]
+    assert reply == "You aren't tracking any subscriptions yet. Say what you'd like to track and your spending cap."
