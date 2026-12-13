@@ -13,7 +13,7 @@ from psycopg.rows import dict_row
 
 load_dotenv()
 
-from adapters import base, irongym  # noqa: E402,F401  (importing registers the adapters)
+from adapters import base, irongym, mockgyms  # noqa: E402,F401  (importing registers the adapters: IronGym + every mock variant)
 from agent import config, loop  # noqa: E402
 from agent.api import Service, create_app  # noqa: E402
 from agent.channels_setup import mount_channels  # noqa: E402

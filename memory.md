@@ -331,6 +331,16 @@ Needs (cliu78): use `adapters.live.execute` for the T043 v1/v2 runs so the befor
 What: The smol stretch harness now uses the shared CredentialGuard, which includes every `VAULT_*` value and configured service keys. Smol CLI and provider errors log only their type and exit code, so exception text cannot echo credentials.
 Files: `infra/smol/agent_run.py`, `infra/smol/guest_check.py`, `infra/smol/spike.py`, `memory.md`.
 Tests: `pytest tests/unit/test_credential_leak.py tests/integration/test_mocksite_variants.py`.
+
+### 2026-12-13 | rcvgonzales | track + runtime on all 12 mock sites | CHANGED
+What: Two bugs that only show once more than IronGym exists. (1) `agent/runtime.py` imported only `adapters.irongym`, so the other 11 sites' adapters were never registered and tracking or cancelling any of them would fail ("no site adapter"); it now also imports `adapters.mockgyms`, which registers every variant. (2) `track.adapter_for` squashed what the user typed, so "FlexFit Studios", "ZenFlow Yoga" and "Summit Fitness" mapped to adapters that do not exist; it now resolves by site name, slug or slug prefix against `mocksites.variants.SITES`.
+Files: `agent/track.py`, `agent/runtime.py` (1 line, shyam-1905's), `tests/unit/test_track.py` (every site, by real name, upper case, slug).
+Gotchas: A new variant in `mocksites/variants.py` is picked up automatically by both. Live site list: https://subzero-mocksites.onrender.com/ (1 baseline, 8 seen, 3 held-out).
+
+### 2026-12-13 | codex | PR32 review | FIXED
+What: The review found prefix matching could treat an unknown name like "IronGym Plus" as IronGym, and tracking a known site by its slug and then its display name could create duplicate rows. Known display names and slugs now store one canonical site name; unknown names no longer fuzzy-match a known adapter.
+Files: `agent/track.py`, `tests/unit/test_track.py`.
+Tests: `uv run pytest -q tests/unit/test_track.py tests/contract/test_api.py` (18 passed).
 ### 2026-12-13 | shyam-1905 | T047 T048 T067 | DONE
 What: Added the activity timeline with a 50-row initial read and Supabase Realtime inserts. Refusals show the rule and reason. The live browser uses the most recent HTTPS viewer URL, shows the current step, and hides when that request finishes. Past runs show the service, start time, result, and available HTTPS replay links.
 Files: `dashboard/components/Timeline.tsx`, `dashboard/components/LiveView.tsx`, `dashboard/components/Replays.tsx`, `dashboard/lib/format.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
