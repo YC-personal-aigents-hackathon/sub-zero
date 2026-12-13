@@ -30,7 +30,7 @@
 - **LangGraph**: `agent/loop.py` defines a `StateGraph` with nodes `parse_intent`, `observe`, `propose` (OpenAI), `policy` (plain code, no model), `execute` (Notte), `await_approval` (`interrupt`), `verify` (plain code). A conditional edge sends any `Block` or `NeedsApproval` result away from `execute`. Playbook replay is a second path into the same `policy` node. State is checkpointed with `PostgresSaver` on Supabase.
 - **Supabase**: schema in `supabase/migrations/`. Postgres enums for the status fields. RLS: anon key read-only on dashboard-visible tables; the agent uses the service-role key.
 - **Secrets**: the service-role key and OpenAI key exist only in the agent's environment inside the smol machine and never reach the dashboard, traces or prompts. The smol network allowlist adds the Supabase host and `api.openai.com`.
-- **Risk**: LangGraph tracing with TraceRoot is unverified (spike in T004). LangGraph adds a learning curve; keep the graph to the nodes above.
+- **Tracing**: TraceRoot documents LangChain/LangGraph auto-instrumentation and Notte and smol machines integrations (traceroot.ai/docs/integrations). Confirm in spike T004 that a LangGraph run shows up as one trace with the policy node visible. LangGraph adds a learning curve; keep the graph to the nodes above.
 
 ## R4. Approval and cancel-pending state
 

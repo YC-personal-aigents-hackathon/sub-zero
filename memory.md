@@ -55,3 +55,14 @@ Gotchas: Anon read is public, so demo data only. `playbooks` has no anon policy 
 What: `channels/photon_spike.py` written (Socket.IO in, `send_message` out, stub agent uses `parse_intent`). Imports verified; NOT yet run live: needs `PHOTON_PROJECT_ID` (`pho_prj_...`) and a paired phone. Our key is Photon Beta (2.0), so `photonhq-api==0.6.0`, host `api.photon.codes`. Image support: Beta iMessage supports attachments; send shape still to confirm live.
 Files: `channels/photon_spike.py`, `channels/__init__.py`, `research.md` (R2 note).
 Gotchas: Add `photonhq-api==0.6.0`, `python-socketio[asyncio_client]`, `aiohttp` to pyproject (T002, shyam-1905). Env names: `PHOTON_API_KEY`, `PHOTON_PROJECT_ID`.
+
+### 2026-12-13 | shyam-1905 | tool install | DONE
+What: Installed on the lead's machine: Notte CLI 0.0.96 (~/.local/bin), smolvm 1.41.1 (brew), traceroot-cli 0.11.0 and @photon-ai/cli 3.6.0 (npm global), Notte browser skill. Added MCP servers (project scope, local `.mcp.json`, not pushed): notte, traceroot, primitive-docs, plus supabase.
+Files: `AGENTS.md` (new "Tool setup" section), `research.md` R3b.
+Needs: Each person must log in themselves: `notte login`, `traceroot login`, Photon sign-up and key, then `/mcp` sign-in for notte, traceroot. OpenAI, Photon, Primitive credits must be redeemed on BuilderBase.
+Gotchas: TraceRoot has LangGraph, Notte and smol machines integrations, so the tracing risk is smaller. Python SDKs (notte-sdk, smolmachines, traceroot, langgraph, openai) are not installed yet; they go in `pyproject.toml` (T002, shyam-1905). System Python is 3.9, the project needs 3.12 (use `uv`).
+
+### 2026-12-13 | shyam-1905 | T002 (partial) | DONE
+What: Created `pyproject.toml` (Python >=3.12, managed by uv) with `smolmachines` (import `from smol import Machine`) and `photonhq-api==0.6.0` (import `from photon_api import Photon`). Both import cleanly. Added `.gitignore` (`.venv/`, `.env`, `__pycache__/`).
+Files: `pyproject.toml`, `uv.lock`, `.gitignore`.
+Gotchas: Use `uv sync` then `uv run ...`; do not pip install into system Python 3.9. `smolvm` on PyPI is a different project, use `smolmachines`. Still to add under T002: fastapi, uvicorn, pytest, langgraph, langgraph-checkpoint-postgres, langchain-openai, openai, supabase, psycopg, notte-sdk, traceroot, `.env.example`.
