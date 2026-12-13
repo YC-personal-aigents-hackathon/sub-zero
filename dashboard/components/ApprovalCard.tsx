@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
-import { decide, getLedger, sendCapChange } from "@/lib/api";
+import { decide, getLedger, sendCapChange, userId } from "@/lib/api";
 import { approvalSummary, getPending, isOverCap, publishMessage, publishReply, setPending, usePending, type PendingApproval } from "@/lib/pending";
 import { supabase } from "@/lib/supabase";
 import type { Subscription } from "@/lib/types";
@@ -34,7 +34,8 @@ export default function ApprovalCard() {
         void refresh();
         return;
       }
-      const rows = data as PendingApproval[];
+      // Only this browser's approvals: another visitor's pending cancel is never shown or approvable here.
+      const rows = (data as PendingApproval[]).filter((row) => row.cancel_requests?.subscriptions?.user_ref === userId());
       const selected = rows.find((row) => row.id === previous[0]?.id);
       setPending({ approvals: selected ? [selected, ...rows.filter((row) => row.id !== selected.id)] : rows });
     }
