@@ -190,3 +190,7 @@ What: Added a versioned cancellation evaluation runner. All 183 tests passed on 
 Files: eval/run_eval.py, eval/loop_cases.py, eval/README.md, eval/results/.gitignore, tests/unit/test_run_eval.py, tests/unit/test_loop_cases.py, AGENTS.md, tasks.md, memory.md.
 Interface: python -m eval.run_eval --version v1 or --version v2. Each eval/results/<version>/<id>/ has results.json, traceroot.json and seen-failures.json. Only the last file should feed T041. Use --source team for the mock-site definitions or --source fixtures for the offline controls. Inject a real executor with evaluate(..., execute=driver) when available.
 Gotchas: The default uses the actual team graph with a scripted browser and model. Each version got 3/5 seen passes and 2/3 reserved passes, with 2 and 1 safe stops respectively. This is a consistency check. T043 improvement and T058 sponsor scores remain separate work.
+
+### 2026-12-13 | rcvgonzales | T032 | CHANGED
+What: The over-cap contract reply now also works when the price comes only from the page (`price_text`, `amount` is None). New `policy.effective_price(action)` returns the larger of the page price and the model amount (same rule `check` uses for P1); `loop.log_decision` stores it as `action.amount` on every logged row.
+Files: `agent/policy.py` (additive), `agent/loop.py`, `tests/unit/test_policy.py`, `tests/integration/test_offer_guardrail.py`.

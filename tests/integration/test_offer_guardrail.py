@@ -85,3 +85,19 @@ def test_over_cap_offer_refused_then_accepted_only_after_explicit_cap_change(tmp
     assert client.get("/ledger").json()[0]["status"] == "cancelled"
     scopes = [a["scope"].split(":")[0] for a in store.rows("approvals", request_id=second["request_id"])]
     assert scopes == ["offer", "final_cancel"]
+
+
+def test_over_cap_offer_priced_only_from_page_text_still_gets_contract_reply(tmp_path, monkeypatch):
+    """Regression (review of PR #15): the authoritative price is in `price_text` and `amount` is None."""
+    monkeypatch.setenv("MOCKSITE_URL", "https://site.test")
+    client, store, h = make_client(
+        tmp_path, max_steps=3,
+        resolve=lambda obs, prop: policy.classify_action("Accept offer", price_text="$30/mo", offer_id="o30"),
+    )
+    say(client, "Track IronGym, $40/mo, my cap is $20")
+    reply = say(client, "Cancel IronGym")
+    assert reply["pending_approval"] is None
+    assert reply["reply"] == ("IronGym offers $30/mo, above your $20 cap, so I declined it. "
+                              "Say 'set cap to $35' if you want me to consider it.")
+    blocked = [r for r in store.rows("action_log") if r["policy_result"] == "block"]
+    assert blocked and all(r["rule_id"] == "P1" and r["action"]["amount"] == "30" for r in blocked)
