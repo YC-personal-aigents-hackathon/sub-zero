@@ -42,6 +42,9 @@ class State(TypedDict, total=False):
     receipt: dict | None
     approved: bool
     confirm_rounds: int
+    playbook_step: int
+    playbook_off: bool
+    source: str
 
 
 @dataclass
@@ -73,6 +76,8 @@ class Dependencies:
     approved_rows: Callable[[str], list] = lambda request_id: []
     # Extra looks (after a reload) at the approved page before giving up on a mismatch.
     refresh_retries: int = 2
+    # Optional agent.playbook.Playbook (T050). None = model-only, exactly as before.
+    playbook: object | None = None
 
 
 def changed_sections(before: str, after: str) -> list[str]:
@@ -169,6 +174,18 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
 
     @protected
     def propose(s):
+        replay = {}
+        if d.playbook is not None and not s.get("playbook_off"):
+            # Replay while the page shows the expected element; a block or failed step ends it.
+            # Replayed actions still go through policy, approval, refresh and verification.
+            index = s.get("playbook_step", 0)
+            ok = s.get("decision") != "block" and not str(s.get("last_action_result") or "").startswith("failed:")
+            instruction = d.playbook.instruction_at(index, s["observation"]) if ok else None
+            if instruction is not None:
+                return {"proposed": d.guard.check({"instruction": instruction}), "approved": False,
+                        "playbook_step": index + 1, "source": "playbook"}
+            emit(s, "step", {"playbook": "fallback", "at_step": index})
+            replay = {"playbook_off": True, "source": "loop"}
         lessons = d.lessons_path.read_text() if d.lessons_path.exists() else ""
         prompt = d.guard.check(json.dumps({"goal": s["goal"], "observation": s["observation"],
                                           "lessons": lessons, "previous_policy": s.get("decision"),
@@ -179,7 +196,7 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
             proposed = d.guard.check({"instruction": d.contact_instruction})
         if not isinstance(proposed, dict) or not isinstance(proposed.get("instruction"), str):
             raise ValueError("Invalid model action")
-        return {"proposed": proposed, "approved": False}
+        return {"proposed": proposed, "approved": False, **replay}
 
     def policy_context(s):
         url = getattr(browser, "current_url", None)
@@ -195,7 +212,7 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
         row = {"request_id": s["request_id"], "step_no": s.get("step_no", 0) + 1,
                "action": {"kind": action.kind, "instruction": s["proposed"]["instruction"],
                       "amount": None if (price := policy.effective_price(action)) is None else str(price)},
-               "source": "loop", "policy_result": result,
+               "source": s.get("source", "loop"), "policy_result": result,
                "rule_id": getattr(decision, "rule_id", None), "reason": getattr(decision, "reason", None)}
         d.guard.check(row)
         d.record(s["request_id"], row)

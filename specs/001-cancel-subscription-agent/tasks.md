@@ -156,9 +156,9 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 **Independent Test**: Cancel on a site twice; second run replays; alter the page and confirm fallback
 
-- [ ] T049 [US6] Implement `agent/playbook.py`: save a verified run as JSON per domain with `expect_text` per step; load and replay with a check after each step; stop at the first mismatch and return the current page to the loop
-- [ ] T050 [US6] Route every replayed action through `agent/policy.py` in `agent/loop.py` (FR-010) and mark `ActionLog.source` as `playbook`
-- [ ] T051 [US6] Integration test `tests/integration/test_playbook.py`: replay succeeds on an unchanged site; a changed page triggers fallback to the loop
+- [x] T049 [US6] Implement `agent/playbook.py`: save a verified run as JSON per domain with `expect_text` per step; load and replay with a check after each step; stop at the first mismatch and return the current page to the loop
+- [x] T050 [US6] Route every replayed action through `agent/policy.py` in `agent/loop.py` (FR-010) and mark `ActionLog.source` as `playbook`
+- [x] T051 [US6] Integration test `tests/integration/test_playbook.py`: replay succeeds on an unchanged site; a changed page triggers fallback to the loop
 
 ---
 
