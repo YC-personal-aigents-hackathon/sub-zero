@@ -199,3 +199,6 @@ Files: `agent/policy.py` (additive), `agent/loop.py`, `tests/unit/test_policy.py
 What: Reviewed the normalized price logging fix and restricted the over-cap offer message to P1 blocks specifically caused by exceeding the cap on offer-like actions. Generic payment blocks and invalid-price blocks no longer get mislabeled as monthly offers.
 Files: `agent/api.py`, `AGENTS.md`, `tests/contract/test_agent_api.py`, `memory.md`.
 Interface: `agent/policy.effective_price(action) -> Decimal | None` is now listed for loop/API callers.
+### 2026-12-13 | shyam-1905 | Supabase checkpointer | DONE
+What: `SUPABASE_DB_URL` works through the Session pooler (`aws-0-us-east-2.pooler.supabase.com:5432`, user `postgres.<ref>`); the direct `db.<ref>` host is IPv6-only and fails on most wifi. Ran `PostgresSaver.setup()` (creates `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` in `public`) and enabled RLS on them. Added `supabase/migrations/0002_checkpoint_rls.sql`.
+Needs: teammates get the DB URL privately. URL-encode special characters in the password.
