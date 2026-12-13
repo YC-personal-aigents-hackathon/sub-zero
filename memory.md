@@ -44,3 +44,9 @@ What: Applied `supabase/migrations/0001_init.sql` to the Subzero Supabase projec
 Files: `supabase/migrations/0001_init.sql`.
 Interface: `subscriptions.user_ref` is the channel user id. `events.type` is one of step, block, approval_requested, viewer_url, done. Agent writes with the service-role key; dashboard reads with the anon key.
 Gotchas: Anon read is public, so demo data only. `playbooks` has no anon policy on purpose. The `rls_auto_enable()` advisory is a Supabase-provided function, not ours. The access layer `agent/ledger.py` (rest of T007) is still to write. Project URL: https://opjmwnbdhsukjzrwgxnk.supabase.co
+
+### 2026-12-13 | shyam-1905 | tool install | DONE
+What: Installed on the lead's machine: Notte CLI 0.0.96 (~/.local/bin), smolvm 1.41.1 (brew), traceroot-cli 0.11.0 and @photon-ai/cli 3.6.0 (npm global), Notte browser skill. Added MCP servers (project scope, local `.mcp.json`, not pushed): notte, traceroot, primitive-docs, plus supabase.
+Files: `AGENTS.md` (new "Tool setup" section), `research.md` R3b.
+Needs: Each person must log in themselves: `notte login`, `traceroot login`, Photon sign-up and key, then `/mcp` sign-in for notte, traceroot. OpenAI, Photon, Primitive credits must be redeemed on BuilderBase.
+Gotchas: TraceRoot has LangGraph, Notte and smol machines integrations, so the tracing risk is smaller. Python SDKs (notte-sdk, smolmachines, traceroot, langgraph, openai) are not installed yet; they go in `pyproject.toml` (T002, shyam-1905). System Python is 3.9, the project needs 3.12 (use `uv`).

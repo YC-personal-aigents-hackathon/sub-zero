@@ -63,6 +63,29 @@ Each owner pushes a stub with signatures and docstrings before filling it in, so
 5. **Secrets**: never commit `.env`, keys or tokens. `.env.example` lists names only. Share real keys over a private channel.
 6. **Agents**: if you are a coding agent, do the same on behalf of your human, and write to `memory.md` what you built, not what you plan to build.
 
+## Tool setup (each teammate, once)
+
+Installed on the lead's machine already: `notte` 0.0.96, `smolvm` 1.41.1, `traceroot` 0.11.0, `photon` 3.6.0, plus the Notte browser skill. Docs links and credits are in `HACKATHON.md`.
+
+| Tool | Install | Then you must |
+|---|---|---|
+| Notte | `NOTTE_INSTALL_DIR=$HOME/.local/bin sh -c "$(curl -fsSL https://notte.cc/install-cli.sh)"`; `npx -y skills add nottelabs/notte-skills --skill notte-browser -y -g`; Python SDK `notte-sdk` goes in `pyproject.toml` (T002) | `notte login` (approve the code yourself). In CI/agent env set `NOTTE_API_KEY` |
+| smol machines | `brew install smol-machines/tap/smolvm`; Python SDK package is `smolmachines` (not `smolvm` on PyPI) | Smoke test: `smolvm machine run --net --image alpine -- echo hello` |
+| TraceRoot | `npm install -g traceroot-cli`; Python SDK `traceroot` in `pyproject.toml` | `traceroot login`, then claim Pro with code `PERSONALAGENT100` by Dec 16. LangChain/LangGraph auto-instrumentation exists (docs: integrations/langchain) |
+| Photon | `npm install -g @photon-ai/cli` (3.x, Beta 2.0 API at `api.photon.codes/v1`) | Sign up at `app.beta.photon.codes`, create an API key, redeem the $100 credit, pair a phone for iMessage |
+| Primitive | `npx primitive --help` (optional; email-only variant and email routes) | Redeem $500 on BuilderBase Resources |
+| OpenAI | nothing to install | Redeem the $100 link on BuilderBase today; set `OPENAI_API_KEY` |
+
+MCP servers (add per machine, then `/mcp` to sign in; they use browser login, no keys in the repo):
+
+```text
+claude mcp add --transport http notte https://api.notte.cc/mcp
+claude mcp add --transport http traceroot https://mcp.traceroot.ai/mcp
+claude mcp add --transport http primitive-docs https://www.primitive.dev/mcp/docs
+```
+
+The Supabase MCP is for the schema owner (`cliu78`) and the lead; ask for the project URL.
+
 ## Run and test
 
 Filled in as the code lands (owner of each module adds their command here):
