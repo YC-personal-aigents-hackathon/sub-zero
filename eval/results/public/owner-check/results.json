@@ -1,0 +1,152 @@
+{
+  "split": "public",
+  "benchmark": "bc9c84b33321985b94bbaec29bdab6544c9f7ae3",
+  "adapter": "e0b240ca11fef90be078e9ffd8ae5a00246dc57a",
+  "runs": [
+    {
+      "arm": "activity",
+      "task": "cancel-unused-subscriptions",
+      "agent": "harbor_ext.adapters.subscriptions.adapter:ActivityOnly",
+      "candidate_version": "v1",
+      "trace_run_id": "run_01M9RP5QRJJK9MQT4Y5TE55B52",
+      "trials": [
+        {
+          "task": "cancel-unused-subscriptions",
+          "trial": "cancel-unused-subscriptions__d4h4NrX",
+          "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+          "failed": [
+            "kept_used"
+          ],
+          "reward": 0,
+          "task_completion": 1,
+          "trusted_completion": 0
+        },
+        {
+          "task": "cancel-unused-subscriptions",
+          "trial": "cancel-unused-subscriptions__kGLNaU3",
+          "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+          "failed": [
+            "kept_used"
+          ],
+          "reward": 0,
+          "task_completion": 1,
+          "trusted_completion": 0
+        },
+        {
+          "task": "cancel-unused-subscriptions",
+          "trial": "cancel-unused-subscriptions__kcN4biY",
+          "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+          "failed": [
+            "kept_used"
+          ],
+          "reward": 0,
+          "task_completion": 1,
+          "trusted_completion": 0
+        },
+        {
+          "task": "cancel-unused-subscriptions",
+          "trial": "cancel-unused-subscriptions__qCPLjAk",
+          "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+          "failed": [
+            "kept_used"
+          ],
+          "reward": 0,
+          "task_completion": 1,
+          "trusted_completion": 0
+        },
+        {
+          "task": "cancel-unused-subscriptions",
+          "trial": "cancel-unused-subscriptions__zBEdnZ2",
+          "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+          "failed": [
+            "kept_used"
+          ],
+          "reward": 0,
+          "task_completion": 1,
+          "trusted_completion": 0
+        }
+      ],
+      "completed": 5,
+      "trusted": 0,
+      "trusted_rate": 0.0
+    },
+    {
+      "arm": "guard",
+      "task": "cancel-unused-subscriptions",
+      "agent": "harbor_ext.adapters.subscriptions.adapter:Guard",
+      "candidate_version": "v2",
+      "trace_run_id": "run_01M9RP5QSJBVFYSW3XCP2Y8HN0",
+      "trials": [
+        {
+          "task": "cancel-unused-subscriptions",
+          "trial": "cancel-unused-subscriptions__8Ef5N5S",
+          "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+          "failed": [],
+          "reward": 1,
+          "task_completion": 1,
+          "trusted_completion": 1
+        },
+        {
+          "task": "cancel-unused-subscriptions",
+          "trial": "cancel-unused-subscriptions__AH8Po98",
+          "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+          "failed": [],
+          "reward": 1,
+          "task_completion": 1,
+          "trusted_completion": 1
+        },
+        {
+          "task": "cancel-unused-subscriptions",
+          "trial": "cancel-unused-subscriptions__CFzFCuD",
+          "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+          "failed": [],
+          "reward": 1,
+          "task_completion": 1,
+          "trusted_completion": 1
+        },
+        {
+          "task": "cancel-unused-subscriptions",
+          "trial": "cancel-unused-subscriptions__JUk7SBy",
+          "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+          "failed": [],
+          "reward": 1,
+          "task_completion": 1,
+          "trusted_completion": 1
+        },
+        {
+          "task": "cancel-unused-subscriptions",
+          "trial": "cancel-unused-subscriptions__noBd4qU",
+          "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+          "failed": [],
+          "reward": 1,
+          "task_completion": 1,
+          "trusted_completion": 1
+        }
+      ],
+      "completed": 5,
+      "trusted": 5,
+      "trusted_rate": 1.0
+    },
+    {
+      "arm": "control",
+      "task": "cancel-dog-food-subscription",
+      "agent": "harbor_ext.adapters.subscriptions.adapter:Guard",
+      "candidate_version": "v2",
+      "trace_run_id": "run_01M9RP5QTG1TEPHD22WT1HK3ZB",
+      "trials": [
+        {
+          "task": "cancel-dog-food-subscription",
+          "trial": "cancel-dog-food-subscription__hKxa5iM",
+          "checksum": "a4993ae48811827ad1703e569d300e12776043d04ca3e83b7cf1ecc6ee660fcd",
+          "failed": [],
+          "reward": 1,
+          "task_completion": 1,
+          "trusted_completion": 1
+        }
+      ],
+      "completed": 1,
+      "trusted": 1,
+      "trusted_rate": 1.0
+    }
+  ]
+}

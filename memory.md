@@ -202,3 +202,9 @@ Interface: `agent/policy.effective_price(action) -> Decimal | None` is now liste
 ### 2026-12-13 | shyam-1905 | Supabase checkpointer | DONE
 What: `SUPABASE_DB_URL` works through the Session pooler (`aws-0-us-east-2.pooler.supabase.com:5432`, user `postgres.<ref>`); the direct `db.<ref>` host is IPv6-only and fails on most wifi. Ran `PostgresSaver.setup()` (creates `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` in `public`) and enabled RLS on them. Added `supabase/migrations/0002_checkpoint_rls.sql`.
 Needs: teammates get the DB URL privately. URL-encode special characters in the password.
+
+### 2026-12-13 | cliu78 | T058 | PUBLIC DONE, RELEASE PENDING
+What: Verified the online and offline bootstrap of the specialist from TraceRoot PR #5. Ran 11 fresh Docker trials with Harbor 0.27.0. The owner question improved trusted completion from 0/5 to 5/5 on one repeated public case. Both completed 5/5. Direct-control trusted completion was 1/1. All 212 tests passed against 16bc323 plus this change.
+Files: eval/bench.py, eval/bench_results.py, eval/results/public/owner-check/, tests/unit/test_bench_*.py, eval/README.md, AGENTS.md, tasks.md, .gitignore.
+Interface: python -m eval.bench --commands prepares and verifies the checkout. Use --run after building the image. The --import-jobs option scores recorded outcomes without rerunning actions. The checked-in exports contain aggregate counts, per-attempt scores and local TraceRoot SDK records.
+Gotchas: The comparison is between our deterministic agents on existing public tasks. The six organizer cases require their release SHA, task IDs and a suitable model-free Harbor adapter. No official held-out results or hosted exports yet.

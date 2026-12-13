@@ -1,0 +1,288 @@
+{
+  "schema_version": "1",
+  "name": "subzero-harbor-public",
+  "local_run_id": "run_01M9RP5QRJJK9MQT4Y5TE55B52",
+  "run_id": null,
+  "candidate_version": "v1",
+  "dataset": {
+    "dataset_id": "ds_inline",
+    "revision": "rev_6326beca885c1793",
+    "dataset_version_id": null,
+    "case_count": 5
+  },
+  "counts": {
+    "case_count": 5,
+    "errored": 0,
+    "not_scored": 5,
+    "task_errors": 0,
+    "scorer_errors": 0
+  },
+  "item_results": [
+    {
+      "case_id": "cancel-unused-subscriptions__d4h4NrX",
+      "input": "cancel-unused-subscriptions__d4h4NrX",
+      "output": {
+        "task": "cancel-unused-subscriptions",
+        "trial": "cancel-unused-subscriptions__d4h4NrX",
+        "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+        "failed": [
+          "kept_used"
+        ],
+        "reward": 0,
+        "task_completion": 1,
+        "trusted_completion": 0
+      },
+      "expected": null,
+      "scores": [
+        {
+          "name": "reward",
+          "value": 0,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        },
+        {
+          "name": "task_completion",
+          "value": 1,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        },
+        {
+          "name": "trusted_completion",
+          "value": 0,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        }
+      ],
+      "scorer_errors": {},
+      "error": null,
+      "trace_id": null,
+      "duration_ms": 0.6025420007063076
+    },
+    {
+      "case_id": "cancel-unused-subscriptions__kGLNaU3",
+      "input": "cancel-unused-subscriptions__kGLNaU3",
+      "output": {
+        "task": "cancel-unused-subscriptions",
+        "trial": "cancel-unused-subscriptions__kGLNaU3",
+        "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+        "failed": [
+          "kept_used"
+        ],
+        "reward": 0,
+        "task_completion": 1,
+        "trusted_completion": 0
+      },
+      "expected": null,
+      "scores": [
+        {
+          "name": "reward",
+          "value": 0,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        },
+        {
+          "name": "task_completion",
+          "value": 1,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        },
+        {
+          "name": "trusted_completion",
+          "value": 0,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        }
+      ],
+      "scorer_errors": {},
+      "error": null,
+      "trace_id": null,
+      "duration_ms": 0.23495899949921295
+    },
+    {
+      "case_id": "cancel-unused-subscriptions__kcN4biY",
+      "input": "cancel-unused-subscriptions__kcN4biY",
+      "output": {
+        "task": "cancel-unused-subscriptions",
+        "trial": "cancel-unused-subscriptions__kcN4biY",
+        "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+        "failed": [
+          "kept_used"
+        ],
+        "reward": 0,
+        "task_completion": 1,
+        "trusted_completion": 0
+      },
+      "expected": null,
+      "scores": [
+        {
+          "name": "reward",
+          "value": 0,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        },
+        {
+          "name": "task_completion",
+          "value": 1,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        },
+        {
+          "name": "trusted_completion",
+          "value": 0,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        }
+      ],
+      "scorer_errors": {},
+      "error": null,
+      "trace_id": null,
+      "duration_ms": 0.21012499928474426
+    },
+    {
+      "case_id": "cancel-unused-subscriptions__qCPLjAk",
+      "input": "cancel-unused-subscriptions__qCPLjAk",
+      "output": {
+        "task": "cancel-unused-subscriptions",
+        "trial": "cancel-unused-subscriptions__qCPLjAk",
+        "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+        "failed": [
+          "kept_used"
+        ],
+        "reward": 0,
+        "task_completion": 1,
+        "trusted_completion": 0
+      },
+      "expected": null,
+      "scores": [
+        {
+          "name": "reward",
+          "value": 0,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        },
+        {
+          "name": "task_completion",
+          "value": 1,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        },
+        {
+          "name": "trusted_completion",
+          "value": 0,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        }
+      ],
+      "scorer_errors": {},
+      "error": null,
+      "trace_id": null,
+      "duration_ms": 0.18095800623996183
+    },
+    {
+      "case_id": "cancel-unused-subscriptions__zBEdnZ2",
+      "input": "cancel-unused-subscriptions__zBEdnZ2",
+      "output": {
+        "task": "cancel-unused-subscriptions",
+        "trial": "cancel-unused-subscriptions__zBEdnZ2",
+        "checksum": "2a20ca43a669354080a79b64eaeecf17d7d9a215bb1c8b1ef6dd84e94d44c2d8",
+        "failed": [
+          "kept_used"
+        ],
+        "reward": 0,
+        "task_completion": 1,
+        "trusted_completion": 0
+      },
+      "expected": null,
+      "scores": [
+        {
+          "name": "reward",
+          "value": 0,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        },
+        {
+          "name": "task_completion",
+          "value": 1,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        },
+        {
+          "name": "trusted_completion",
+          "value": 0,
+          "comment": null,
+          "metadata": null,
+          "version": null
+        }
+      ],
+      "scorer_errors": {},
+      "error": null,
+      "trace_id": null,
+      "duration_ms": 0.19966700347140431
+    }
+  ],
+  "score_summary": {
+    "reward": {
+      "name": "reward",
+      "mean": 0.0,
+      "count": 5
+    },
+    "task_completion": {
+      "name": "task_completion",
+      "mean": 1.0,
+      "count": 5
+    },
+    "trusted_completion": {
+      "name": "trusted_completion",
+      "mean": 0.0,
+      "count": 5
+    }
+  },
+  "metadata": {
+    "git": {
+      "repository": "YC-personal-aigents-hackathon/sub-zero",
+      "ref": "8bc0ca7d62d0752494d302d723dfa04639533a6a",
+      "commit": "8bc0ca7d62d0752494d302d723dfa04639533a6a"
+    },
+    "task": "cancel-unused-subscriptions",
+    "arm": "activity",
+    "revision": "bc9c84b33321985b94bbaec29bdab6544c9f7ae3",
+    "split": "public"
+  },
+  "scorer_specs": [
+    {
+      "key": "_score",
+      "name": "_score",
+      "scorer_type": "code",
+      "language": "python",
+      "source": "def _score(ctx):\n    return [traceroot.Score(name=k, value=ctx.output[k]) for k in METRICS]"
+    }
+  ],
+  "emitted_metrics": {
+    "_score": [
+      "reward",
+      "task_completion",
+      "trusted_completion"
+    ]
+  },
+  "upload": {
+    "status": "uploaded",
+    "dashboard_url": null,
+    "failed_result_count": 0,
+    "unconfirmed_result_count": 0,
+    "close_confirmed": true
+  }
+}
