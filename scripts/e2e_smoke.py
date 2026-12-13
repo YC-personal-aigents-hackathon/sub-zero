@@ -1,3 +1,5 @@
+"""Offline end-to-end smoke (fakes for browser, model, database). No network, no cost.
+Run: PYTHONPATH=. TRACEROOT_ENABLED=false uv run python scripts/e2e_smoke.py   (exit 0 = all pass)"""
 import os, sys, tempfile
 os.environ["TRACEROOT_ENABLED"] = "false"
 from pathlib import Path
