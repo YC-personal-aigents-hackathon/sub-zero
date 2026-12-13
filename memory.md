@@ -341,3 +341,10 @@ What: The dashboard lists tracked subscriptions from GET /ledger with a monthly 
 Files: `dashboard/components/LedgerTable.tsx`, `dashboard/lib/realtime.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
 Interface: `useRealtimeTable(table, onChange)` calls back with the Supabase change payload for inserts, updates, and deletes on the named public table.
 Gotchas: The live agent allows port 3000 by default. Set the agent's `DASHBOARD_ORIGIN` to the dashboard origin when using a different port. The ledger branch's dev server uses 3002.
+
+### 2026-12-13 14:34 | cliu78 | T023 | DONE
+What: Each new cancellation starts one TraceRoot trace. The API stores the hosted link at insertion. Approval replies from either channel continue under the same root after a LangGraph interrupt, even on a different worker.
+Files: agent/api.py, agent/loop.py, agent/trace.py, tests/contract/test_request_trace.py, .env.example, AGENTS.md, specs/001-cancel-subscription-agent/tasks.md.
+Interface: Set TRACEROOT_PROJECT_ID to the ID from the hosted dashboard URL to enable trace_url in the ledger, request view and replays. Only the W3C traceparent is checkpointed. No schema change.
+Tests: 328 passed in the offline suite. Added another multi-approval case and all 30 focused trace and API tests passed. Used an in-memory exporter and checkpointer.
+Gotchas: Waiting for a human has no deadline. Each active turn closes its span, so use ledger timestamps for total elapsed time. Disabled or unconfigured tracing leaves the link empty. Notte recording links remain separate.

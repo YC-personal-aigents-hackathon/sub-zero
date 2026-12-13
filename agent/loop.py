@@ -28,6 +28,7 @@ class CredentialGuard:
 
 class State(TypedDict, total=False):
     request_id: str
+    traceparent: str | None  # Internal checkpoint data, separate from the model and policy inputs.
     goal: str
     context: dict
     observation: str
