@@ -1,12 +1,12 @@
 # Team tracker
 
-_Updated 2026-12-13 22:55 UTC · main at `bc1ae06 Plain-language final replies for every site outcome (#41)`_
+_Updated 2026-12-13 22:59 UTC · main at `f3af68e Build dashboard chat and approval controls (T045, T066) (#28)`_
 
-**Overall: 48/68 tasks done (70%)**
+**Overall: 50/68 tasks done (73%)**
 
 | Owner | Area | Done | In review | To do |
 |---|---|---|---|---|
-| `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup, Next.js web dashboard and web chat | 23/27 | 2 | 2 |
+| `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup, Next.js web dashboard and web chat | 25/27 | 0 | 2 |
 | `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | 9/16 | 0 | 7 |
 | `rcvgonzales` | Photon and web channels, intent parsing, tests | 11/12 | 0 | 1 |
 | `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer | 5/11 | 0 | 6 |
@@ -16,7 +16,6 @@ _Updated 2026-12-13 22:55 UTC · main at `bc1ae06 Plain-language final replies f
 
 | PR | Author | State | Title |
 |---|---|---|---|
-| [#28](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/28) | `shyam-1905` | unknown | Build dashboard chat and approval controls (T045, T066) |
 
 ## Recently merged
 
@@ -28,8 +27,8 @@ _Updated 2026-12-13 22:55 UTC · main at `bc1ae06 Plain-language final replies f
 - [#31](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/31) Demo phones guide and day-of checklist (`rcvgonzales`)
 - [#30](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/30) Post-approval page check: retry on load timing, name what changed (`rcvgonzales`)
 - [#29](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/29) Mount web chat + phone sign-up on agent.runtime; plain approval text (`rcvgonzales`)
+- [#28](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/28) Build dashboard chat and approval controls (T045, T066) (`shyam-1905`)
 - [#26](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/26) Build the live subscription ledger (T046) (`shyam-1905`)
-- [#25](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/25) T047 T048 T067: Add dashboard activity, live browser, and replays (`shyam-1905`)
 
 ## Next up (not started)
 
