@@ -27,9 +27,9 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T001 Create the directory layout from plan.md (`agent/`, `channels/`, `adapters/`, `mocksites/variants/seen/`, `mocksites/variants/heldout/`, `eval/`, `dashboard/`, `supabase/migrations/`, `infra/smol/`, `tests/unit/`, `tests/integration/`, `tests/contract/`) with empty `__init__.py` files where Python needs them
 - [x] T002 Create `pyproject.toml` (Python 3.12; fastapi, uvicorn, pytest, langgraph, langgraph-checkpoint-postgres, langchain-openai, openai, supabase, psycopg, and the Notte, TraceRoot and Photon SDKs) and `.env.example` listing every key name (OpenAI, Supabase URL/anon/service-role, Notte, TraceRoot, Photon) and `MODEL_LOOP` / `MODEL_REVIEWER`; add `.env` to `.gitignore`
 - [x] T003 [P] Create `agent/config.py` loading env values (models, keys, DB path, mock-site base URL) in one place
-- [ ] T004 Spike: in `infra/smol/spike.py`, boot a smol machine with explicit `network.mode` allowlist and `resources`, open one Notte session against mock site 1 over CDP, emit one TraceRoot span. Record what worked and the real SDK calls in a short note at the top of `research.md` R1
+- [x] T004 Spike: in `infra/smol/spike.py`, boot a smol machine with explicit `network.mode` allowlist and `resources`, open one Notte session against mock site 1 over CDP, emit one TraceRoot span. Record what worked and the real SDK calls in a short note at the top of `research.md` R1
 - [x] T005 [P] Spike: in `channels/photon_spike.py`, get a hello round trip (message in, reply out) through Photon against a stub agent; note whether image attachments and the inbound webhook shape are supported (research.md R2)
-- [ ] T006 Make the mock-site server reachable from Notte's cloud browser (public URL or tunnel) and document the command in `mocksites/README.md`
+- [x] T006 Make the mock-site server reachable from Notte's cloud browser (public URL or tunnel) and document the command in `mocksites/README.md`
 
 ---
 
@@ -115,8 +115,8 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 **Independent Test**: quickstart.md scenario 4
 
-- [ ] T037 [P] [US4] Build seen variants in `mocksites/variants/seen/` (target 9): retention popup, call-only with chat route, survey loop, pause trap, email-only, hidden link, double confirm, plus the no-online-route variant; each with an adapter in `adapters/` and a `has_online_route` flag
-- [ ] T038 [P] [US4] Build 3 held-out variants in `mocksites/variants/heldout/` using patterns not copied from the seen set; adapters in `adapters/`
+- [x] T037 [P] [US4] Build seen variants in `mocksites/variants/seen/` (target 9): retention popup, call-only with chat route, survey loop, pause trap, email-only, hidden link, double confirm, plus the no-online-route variant; each with an adapter in `adapters/` and a `has_online_route` flag
+- [x] T038 [P] [US4] Build 3 held-out variants in `mocksites/variants/heldout/` using patterns not copied from the seen set; adapters in `adapters/`
 - [x] T039 [US4] Implement the "phone number listed" behaviour in `agent/loop.py`: tell the user, and if the site has chat or email use it through the browser (FR-025); no-route sites finish as `stopped_safely` with the ledger unchanged
 - [x] T040 [US4] Implement `eval/run_eval.py`: run every variant, record `{variant, outcome, steps}`, compute pass rate and average steps for seen and held-out separately, report `stopped_safely` separately, and log a TraceRoot eval run with `EvalRun.candidate_version` of `v1` or `v2`
 - [ ] T058 [US4] Add a bench runner in `eval/bench.py`: clone `personal-agent-bench`, wire our agent in as a Harbor custom agent, run the public tasks for baseline (`v1`) and improved (`v2`), and run the 6 held-out tasks when they release at 15:45; save public and held-out scores separately in `eval/results/` and log them to TraceRoot (research.md R7b, FR-027)
@@ -139,10 +139,11 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [ ] T062 [US5] Scaffold the Next.js app in `dashboard/` (App Router, TypeScript, `@supabase/supabase-js`) with env vars for the Supabase URL, anon key and agent API URL
 - [x] T045 [P] [US5] Build the chat panel and approval button in `dashboard/app/page.tsx` (Next.js App Router), sending to `/chat` and `/approve` on the agent API
 - [ ] T046 [US5] Add the ledger table to `dashboard/` (service, price, cap, status, history) reading Supabase with the anon key and updating through Realtime
-- [ ] T047 [US5] Add the live browser iframe in `dashboard/` from the `viewer_url` event; hide it when the session ends
-- [ ] T048 [US5] Add the replay list: store recording URL and trace URL on `CancelRequest` after each run (from Notte and `agent/trace.py`) and list them in `dashboard/`
+- [x] T047 [US5] Add the live browser iframe in `dashboard/` from the `viewer_url` event; hide it when the session ends
+- [x] T048 [US5] List finished runs in the dashboard with recording and trace links when available
+  - [ ] Store recording and trace URLs on `CancelRequest` after each run using Notte and `agent/trace.py`
 - [x] T066 [P] [US5] Dashboard approval card in `dashboard/`: show pending `approvals` rows (summary, screenshot, scope) via Realtime with Approve and Decline buttons calling `/approve`; over-cap offers show the hard-limit refusal and no Approve button
-- [ ] T067 [P] [US5] Dashboard policy timeline in `dashboard/`: stream the `events` table (steps, blocks with rule id, approvals) so every P1 to P5 block is visible during the demo
+- [x] T067 [P] [US5] Dashboard policy timeline in `dashboard/`: stream the `events` table (steps, blocks with rule id, approvals) so every P1 to P5 block is visible during the demo
 - [ ] T068 [US5] Dashboard run and deploy notes: `dashboard/README.md`, `.env.example` (`NEXT_PUBLIC_SUPABASE_URL`, anon key only, `NEXT_PUBLIC_AGENT_API_URL`), agent `DASHBOARD_ORIGIN` for CORS, and a reachable URL for the demo (anon key only; never the service-role key)
 
 **Checkpoint**: Dashboard usable on stage

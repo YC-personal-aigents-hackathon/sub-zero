@@ -1,6 +1,22 @@
-# smol machine for the agent. Set network + resources explicitly (cloud default is open).
-image = "python:3.12-alpine"
+# smol machine for the Subzero agent (T004). Load with:
+#   smolvm machine create --name subzero-agent --smolfile infra/smol/Smolfile -- sleep infinity
+# Resources and egress are explicit: only the hosts below are reachable (resolved at VM start);
+# every other destination is refused (see `smolvm machine egress-events --name subzero-agent`).
+# Secrets are NOT stored here: pass them at exec time with `--secret-env KEY=KEY`.
+image = "python:3.12-slim"
 cpus = 2
-memory = 1024
-# allowlist: Supabase host, api.openai.com, api.notte.cc, TraceRoot host, api.photon.codes
-# (see `smolvm machine create --help` for the exact network flags; fill in when T004 spike lands)
+memory = 2048
+net = true
+
+[network]
+allow_hosts = [
+  "api.notte.cc",                      # Notte API
+  "us-prod.notte.cc",                  # Notte session websocket / CDP
+  "api.openai.com",                    # LLM
+  "app.traceroot.ai",                  # TraceRoot export (SDK default host)
+  "opjmwnbdhsukjzrwgxnk.supabase.co",  # Supabase
+  "api.photon.codes",                  # Photon
+  "subzero-mocksites.onrender.com",    # mock-site truth API
+  "pypi.org",                          # setup only: pip install inside the VM
+  "files.pythonhosted.org",            # setup only: pip wheels
+]
