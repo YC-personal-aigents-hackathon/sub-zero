@@ -373,3 +373,7 @@ Gotchas: Waiting for a human has no deadline. Each active turn closes its span, 
 - Probed my own surfaces with hostile input. Held: client user_id ignored, bad/missing/odd-case tokens 401, negated/quoted/injected cap commands never become update_cap.
 - Fixed: "track IronGym $1e9 cap $20" priced it at $1 (now asks for the price); unauthenticated /web/session and the outbox grew without limit (caps 5000 sessions, 200 messages); 1 MB chat text accepted (now 413 above 2000 chars); "set cap to $1000000" was accepted (api now refuses outside $0 to $100,000, 1 small edit in agent/api.py).
 - Open QA issues #36 #37 #39 #43 #44 #45 #35 #34 are other owners' files; none assigned to me.
+
+## 2026-12-13 rcvgonzales: call-only phone number wired (answers review on #41)
+- Built: `SiteAdapter.phone_from(obs)` (pure: tel: link, else phone-shaped text), `phone_finder` (one vault-logged-in browser, opens `route_url`, closes), `loop_parts` passes `find_phone` only for sites with no online route. `Dependencies.find_phone` in agent/loop.py (small edit, Shyam's file): called once at step 0; failure means no number, still `stopped_safely`. `MockGymAdapter.route_url` = /{slug}/cancel/route (Sumanth's file, 1 line).
+- Test: tests/contract/test_call_only_phone.py goes through POST /chat. Chat and email sites are unchanged (no finder).
