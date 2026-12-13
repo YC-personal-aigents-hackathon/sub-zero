@@ -13,4 +13,5 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --frozen
+      - run: uv run patchright install --with-deps chromium   # browser wrapper tests drive a real local Chromium
       - run: uv run pytest -q
