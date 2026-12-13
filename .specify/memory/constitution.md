@@ -1,50 +1,23 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# Subzero Constitution
 
-## Core Principles
+## Code owns safety and outcomes
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+Policy decisions, verification and ledger status changes are code, never model output or prompt instructions. Every browser action, including playbook replay, passes through the same policy check. Every block records its rule and proposed action in the action log and trace without exposing secrets.
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+## Policy rules
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+- **P1 — Hard spending cap.** Refuse any offer, plan or charge above `Subscription.cap`, even if the user approves it. Only an explicit `update_cap` command changes the cap, and that change is logged. The simulated virtual card limit equals the cap and independently declines over-limit charges.
+- **P2 — Paid actions require approval.** Accepting an offer, upgrading or paying requires explicit approval bound to that action or offer. Approval never overrides P1. An unknown button on a payment-looking page defaults to needs-approval.
+- **P3 — Final cancellation requires approval.** Pause before the final confirm action. Wait indefinitely with the subscription `cancel-pending` and a durable approval checkpoint. After approval, open a fresh browser session and re-check page state and any relevant price before acting.
+- **P4 — Domain allowlist.** Browser actions stay within the subscription's allowed site domain. Code blocks navigation or actions outside it.
+- **P5 — Credentials stay private.** Models and traces see vault placeholders only; the browser wrapper substitutes credentials. Never put secrets in prompts, traces, dashboard data or git. Fail the run if a known credential value enters a prompt or span. Service-role and OpenAI keys remain in the agent environment; the dashboard gets the anon key only.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+## Verified completion
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
-
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
-
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
-
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
-
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+Mark a subscription `cancelled` only after code reloads the billing page and verifies renewal is off and no renewal date remains. Record evidence in the receipt. No online cancellation route means `stopped_safely`, reported separately from a pass. If a phone number is listed, tell the user and use an available on-site chat or email route.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+Review changes against these rules and the settled decisions in `AGENTS.md`. Keep interface and decision changes documented with the code, and record completed work in `memory.md`. Public and held-out benchmark results remain separate; lessons must never learn from held-out failures.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-12-13 | **Last amended**: 2026-12-13

@@ -24,9 +24,9 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 **Purpose**: Repo skeleton and the integration spike that de-risks the four sponsor tools (research.md R1, R2)
 
-- [ ] T001 Create the directory layout from plan.md (`agent/`, `channels/`, `adapters/`, `mocksites/variants/seen/`, `mocksites/variants/heldout/`, `eval/`, `dashboard/`, `supabase/migrations/`, `infra/smol/`, `tests/unit/`, `tests/integration/`, `tests/contract/`) with empty `__init__.py` files where Python needs them
+- [x] T001 Create the directory layout from plan.md (`agent/`, `channels/`, `adapters/`, `mocksites/variants/seen/`, `mocksites/variants/heldout/`, `eval/`, `dashboard/`, `supabase/migrations/`, `infra/smol/`, `tests/unit/`, `tests/integration/`, `tests/contract/`) with empty `__init__.py` files where Python needs them
 - [x] T002 Create `pyproject.toml` (Python 3.12; fastapi, uvicorn, pytest, langgraph, langgraph-checkpoint-postgres, langchain-openai, openai, supabase, psycopg, and the Notte, TraceRoot and Photon SDKs) and `.env.example` listing every key name (OpenAI, Supabase URL/anon/service-role, Notte, TraceRoot, Photon) and `MODEL_LOOP` / `MODEL_REVIEWER`; add `.env` to `.gitignore`
-- [ ] T003 [P] Create `agent/config.py` loading env values (models, keys, DB path, mock-site base URL) in one place
+- [x] T003 [P] Create `agent/config.py` loading env values (models, keys, DB path, mock-site base URL) in one place
 - [ ] T004 Spike: in `infra/smol/spike.py`, boot a smol machine with explicit `network.mode` allowlist and `resources`, open one Notte session against mock site 1 over CDP, emit one TraceRoot span. Record what worked and the real SDK calls in a short note at the top of `research.md` R1
 - [ ] T005 [P] Spike: in `channels/photon_spike.py`, get a hello round trip (message in, reply out) through Photon against a stub agent; note whether image attachments and the inbound webhook shape are supported (research.md R2)
 - [ ] T006 Make the mock-site server reachable from Notte's cloud browser (public URL or tunnel) and document the command in `mocksites/README.md`
@@ -164,8 +164,8 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [ ] T054 [P] Pre-run the failing and improved traces in TraceRoot and bookmark them for the side-by-side
 - [ ] T055 Record a fallback MP4 of a full cancel and the eval slide
 - [ ] T056 Rehearse the 90-second script; start a fresh Notte session right before presenting (15-minute cap)
-- [ ] T060 [P] Add the TraceRoot README badge to `README.md` and prepare the BuilderBase submission (repo link, one line on the agent, tools used, bench score), due by 17:00
-- [ ] T057 [P] Fill `.specify/memory/constitution.md` with the five policy rules and the "code, not prompt" principle
+- [x] T060 [P] Add the TraceRoot README badge to `README.md` and prepare the BuilderBase submission (repo link, one line on the agent, tools used, bench score), due by 17:00
+- [x] T057 [P] Fill `.specify/memory/constitution.md` with the five policy rules and the "code, not prompt" principle
 
 ---
 
