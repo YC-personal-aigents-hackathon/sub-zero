@@ -169,6 +169,16 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 ---
 
+## Backlog: real-site support (optional, after T037/T038; not needed for mock sites)
+
+**Purpose**: Wrapper features real merchant sites need. Adding them later does not change existing signatures.
+
+- [ ] T063 [P] Browser: reuse a logged-in Notte profile (`Browser(profile_id=...)`) so real-site runs skip login and 2-step checks; owner sumanthvelagala
+- [ ] T064 Browser: read a 2-step verification code from email/SMS (Notte persona email/SMS read actions) and fill it, or hand over to the user via `viewer_url()` / Photon when no inbox is configured; graph routing with shyam-1905, Photon prompt with rcvgonzales; owner sumanthvelagala
+- [ ] T065 [P] Browser + mock variant: follow a flow that opens a new tab or window (e.g. "chat with us to cancel"): detect the new tab, switch to it, close it after; add a matching variant to `mocksites/variants/seen/`; owner sumanthvelagala
+
+---
+
 ## Dependencies and Execution Order
 
 - New tasks T058 to T060 were added after the first numbering, so their IDs are out of order with their phase position. T058 (bench) needs T040 and a working agent; T059 needs T024.
@@ -193,7 +203,7 @@ GitHub members of `YC-personal-aigents-hackathon/sub-zero`. Role-to-person mappi
 | Owner | Area | Tasks |
 |---|---|---|
 | `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup | T001 T002 T003 T011 T012 T018 T019 T020 T021 T024 T025 T027 T028 T039 T053 T057 T059 T060 |
-| `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 |
+| `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 T063 T064 T065 |
 | `rcvgonzales` | Photon and web channels, intent parsing, tests | T005 T015 T017 T022 T029 T030 T031 T032 T033 T034 T035 T036 |
 | `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer, Next.js dashboard | T007 T008 T023 T026 T040 T041 T042 T043 T044 T045 T046 T047 T048 T054 T058 T061 T062 |
 | All | T052 (full quickstart run), T056 (rehearsal) | T052 T056 |

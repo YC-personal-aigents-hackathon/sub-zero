@@ -26,7 +26,7 @@ Hackathon: Sun 2026-12-13, SF. Held-out tasks 15:45, submit on BuilderBase by 17
 | Owner (GitHub) | Area | Tasks (see `tasks.md`) |
 |---|---|---|
 | `shyam-1905` | Agent core: loop, policy, approval, API skeleton, repo setup | T001 T002 T003 T011 T012 T018 T019 T020 T021 T024 T025 T027 T028 T039 T053 T057 T059 T060 |
-| `sumanthvelagala` | Browser wrapper, mock sites, smol machine, verifier, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 |
+| `sumanthvelagala` | Browser wrapper, mock sites, smol machine, verifier, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 T063 T064 T065 |
 | `rcvgonzales` | Photon + web channels, intent parsing, tests | T005 T015 T017 T022 T029 T030 T031 T032 T033 T034 T035 T036 |
 | `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer, Next.js dashboard | T007 T008 T023 T026 T040 T041 T042 T043 T044 T045 T046 T047 T048 T054 T058 T061 T062 |
 | All | Full quickstart run, rehearsal | T052 T056 |

@@ -61,3 +61,8 @@ Gotchas: never put a `Browser` in LangGraph state (live session, not serialisabl
 What: Captcha handling in the browser interface. `Observation.captcha_present: bool`; `Browser(solve_captchas=False)` by default (Notte cloud solves them by default; we turn it off for the trust rule).
 Files: `agent/browser.py`.
 Interface: when `captcha_present` is True the graph should not try to click through: send the user `browser.viewer_url()` to solve it themselves, or end as `stopped_safely`.
+
+### 2026-12-13 13:45 | sumanthvelagala | T063 T064 T065, repo hygiene | DECISION
+What: Added a backlog of real-site browser features (saved login profile, 2-step code reading or hand-over, new-tab flows), all optional and after the variants. Untracked accidentally committed `__pycache__` files and added a minimal `.gitignore` (`__pycache__/`, `*.pyc`, `.env`, `.venv/`).
+Files: `specs/001-cancel-subscription-agent/tasks.md`, `AGENTS.md` (ownership row), `.gitignore`.
+Gotchas: `.gitignore` belongs to T002 (shyam-1905): extend it there rather than replacing it.
