@@ -71,6 +71,20 @@ class Dependencies:
     contact_instruction: str | None = None
     # Approved approval rows (request_id, scope, status, amount) from the ledger, never from the model.
     approved_rows: Callable[[str], list] = lambda request_id: []
+    # Extra looks (after a reload) at the approved page before giving up on a mismatch.
+    refresh_retries: int = 2
+
+
+def changed_sections(before: str, after: str) -> list[str]:
+    """Which parts of two observations differ, by name only (never their content), to debug a
+    "page changed" stop: url/title, markers, elements (ids, labels, states) or page text."""
+    def split(text):
+        head, _, rest = text.partition("MARKERS:")
+        markers, _, rest = rest.partition("ELEMENTS (")
+        elements, _, page = rest.partition("PAGE TEXT:")
+        return {"url_title": head, "markers": markers, "elements": elements, "page_text": page}
+    a, b = split(before), split(after)
+    return [name for name in a if a[name] != b[name]] or ["unknown"]
 
 
 def openai_model(model_name: str, prompt: str) -> dict:
@@ -219,7 +233,16 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
         browser = d.browser_factory()
         d.restore(browser, d.start_url, s["proposed"])
         fresh = d.guard.check(browser.observe())
+        # A page still loading looks "changed". Reload and look again, up to `refresh_retries` times.
+        # The page must still match the approved one EXACTLY (every element id and label), so the
+        # click can never land on something other than what the user approved.
+        for _ in range(d.refresh_retries):
+            if fresh == s["observation"]:
+                break
+            browser.reload()
+            fresh = d.guard.check(browser.observe())
         if fresh != s["observation"]:
+            emit(s, "step", {"page_changed_in": changed_sections(s["observation"], fresh)})  # section names only, no page content
             return finish(s, "stopped_safely", "The page changed; start a new request to review it.")
         return {"observation": fresh, "state": "running"}
 

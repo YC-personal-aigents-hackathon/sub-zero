@@ -25,21 +25,23 @@ def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", text.lower())
 
 
-def adapter_for(service: str) -> str:
-    """The site adapter name (the mock-site slug) for what the user typed.
-
-    "FlexFit Studios", "FlexFit" and "flexfit" all mean the site with slug `flexfit`. A name that
-    matches no known site falls back to its squashed lowercase form."""
+def _site_for(service: str):
+    """Resolve an exact known site display name or slug; unknown names are not fuzzy-matched."""
     from mocksites.variants import SITES
 
     norm = _norm(service)
     if norm in SITES:
-        return norm
+        return SITES[norm]
     for slug, site in SITES.items():
         if _norm(site.name) == norm:
-            return slug
-    prefixed = [slug for slug in SITES if norm.startswith(slug)]  # "flexfitstudios" -> flexfit
-    return max(prefixed, key=len) if prefixed else norm
+            return site
+    return None
+
+
+def adapter_for(service: str) -> str:
+    """Return a known site's slug, or a normalized fallback for an unknown service."""
+    site = _site_for(service)
+    return site.slug if site else _norm(service)
 
 
 def _money(x: float) -> str:
@@ -56,13 +58,17 @@ def track_subscription(store, user_id: str, parsed: Intent) -> str:
     price, cap = parsed.monthly_price, parsed.cap
     if not (0 < price <= MAX_AMOUNT) or not (0 <= cap <= MAX_AMOUNT):
         return "Those amounts don't look right. Please give a monthly price above $0 and a cap of $0 or more."
-    existing = [s for s in store.rows("subscriptions", user_ref=user_id) if s["service"].casefold() == parsed.service.casefold()]
+    site = _site_for(parsed.service)
+    service = site.name if site else parsed.service
+    adapter = site.slug if site else _norm(parsed.service)
+    existing = [s for s in store.rows("subscriptions", user_ref=user_id)
+                if s["service"].casefold() == service.casefold() or (site and s.get("adapter") == adapter)]
     if existing:
         s = existing[0]
         return (f"You already track {s['service']} ({_money(float(s['monthly_price']))}/mo, cap {_money(float(s['cap']))}). "
                 f'To change the cap say "Set my {s["service"]} cap to $X".')
     store.insert("subscriptions", {
-        "user_ref": user_id, "service": parsed.service, "monthly_price": price, "cap": cap,
-        "site_domain": site_domain_for(parsed.service), "adapter": adapter_for(parsed.service), "status": "active",
+        "user_ref": user_id, "service": service, "monthly_price": price, "cap": cap,
+        "site_domain": site_domain_for(service), "adapter": adapter, "status": "active",
     })
-    return f"Tracking {parsed.service}: {_money(price)}/mo, spending cap {_money(cap)}. Say \"Cancel {parsed.service}\" any time."
+    return f"Tracking {service}: {_money(price)}/mo, spending cap {_money(cap)}. Say \"Cancel {service}\" any time."
