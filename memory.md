@@ -280,6 +280,14 @@ Gotchas: The comparison is between our deterministic agents on existing public t
 ### 2026-12-13 | rcvgonzales | tests guide | DONE
 What: `tests/README.md` explains how to run any single test and what each test file proves, plus a section for cliu78 on reusing the two headline stories as eval scenarios and checking trace spans. These are code tests with fakes, not training data; lessons stay general and held-out stays untouched.
 Files: `tests/README.md`.
+### 2026-12-13 | shyam-1905 | agent/runtime.py + first live run | DONE
+What: Added `agent/runtime.py` (adapter + Notte cloud browser + OpenAI `MODEL_LOOP` + Postgres checkpointer) and ran the first live end-to-end cancel against https://subzero-mocksites.onrender.com/irongym/: `/chat` "Cancel IronGym" reached a P3 approval after 7 steps, "yes" opened a fresh session, clicked, and verification passed (`renewal-state = renewal: off`), ledger `cancelled`, receipt written. One earlier attempt ended `stopped_safely` ("page changed") after approval; a re-run passed, so it looked transient (mock site state), not reproduced.
+Run: `uv run uvicorn agent.runtime:app --port 8010` (needs .env: OPENAI, NOTTE, SUPABASE_*, SUPABASE_DB_URL, MOCKSITE_URL, VAULT_EMAIL, VAULT_PASSWORD). Seed a row: user_ref `demo-user`, service `IronGym`, price 40, cap 20, site_domain = mock host, adapter `irongym`.
+Gotchas: approval text shows the model's raw instruction ("click B2") instead of plain wording; the agent took 7 steps with repeats (lessons/prompt tuning). The policy treats "Cancel membership" (first step) as confirm_cancel only at the last step.
+
+### 2026-12-13 | rcvgonzales | T031 | CHANGED
+What: The Photon listener stores the cursor and retry replies atomically in `.photon_cursor` (or `PHOTON_CURSOR_FILE`). Failed outbound replies survive process restarts and retry without invoking the agent again; persisted reply files are private to the user.
+Files: `channels/photon.py`, `tests/unit/test_channels.py`, `.gitignore`.
 
 ### 2026-12-13 14:50 | sumanthvelagala | loop fix (shyam-1905's agent/loop.py) | CHANGED
 What: Sites with a second confirmation ("Yes, cancel" -> "Confirm cancellation") failed: after the first confirm click the loop went straight to verification, saw renewal still on, and failed. Found by the real agent on the rowhouse (double_confirm) variant. Now verification remembers the page the confirm click led to; if renewal is still on it reopens that page and goes back to observe, at most `MAX_EXTRA_CONFIRMS = 2` times, then fails closed as before. Only when the browser exposes `current_url()` (the real wrapper does; test fakes without it keep the old behaviour). The final approval (P3) still applies to every confirm click.

@@ -3,6 +3,9 @@ __pycache__/
 .pytest_cache/
 .env
 .venv/
+.photon_cursor
+.photon_cursor.tmp
+.photon_cursor.*.tmp
 
 # Disposable, verified Harbor checkouts and local grade exports
 /.bench/
