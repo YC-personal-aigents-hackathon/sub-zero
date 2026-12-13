@@ -51,6 +51,8 @@ def parse_inbound(message: dict) -> Optional[Inbound]:
             return None
         if message["sentBy"]["kind"] != "human":
             return None
+        if str(message["sentBy"]["handle"]).startswith("web-"):
+            return None  # "web-" ids belong to browser sessions; a phone handle can never claim one
         content = message["content"]
         if content.get("type") != "text" or not (content.get("text") or "").strip():
             return None

@@ -231,3 +231,36 @@ def test_pending_reply_survives_restart_without_rerunning_agent(tmp_path):
     assert photon.save_pending(path)
     assert photon.load_pending(path) == {}
     assert photon.load_cursor(path) == 9
+
+
+def test_web_bounds_sessions_text_and_outbox():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    import channels.web as w
+    w._sessions.clear(); w._outbox.clear()
+    w.chat_fn = lambda ch, u, t: {"reply": "ok"}
+    app = FastAPI(); app.include_router(w.router); c = TestClient(app)
+    first = c.post("/web/session").json()["token"]
+    assert c.post("/web/chat", json={"text": "x" * (w.MAX_TEXT + 1)},
+                  headers={"Authorization": "Bearer " + first}).status_code == 413
+    old = w.MAX_SESSIONS
+    w.MAX_SESSIONS = 3
+    try:
+        for _ in range(5):
+            c.post("/web/session")
+        assert len(w._sessions) == 3
+        assert c.post("/web/chat", json={"text": "hi"}, headers={"Authorization": "Bearer " + first}).status_code == 401
+    finally:
+        w.MAX_SESSIONS = old
+    for i in range(w.MAX_OUTBOX + 50):
+        w.send("web-u", str(i))
+    assert len(w.messages_since("web-u")) == w.MAX_OUTBOX
+
+
+def test_photon_handle_cannot_claim_a_web_session_id():
+    from channels.photon import parse_inbound
+    msg = {"id": "m1", "platform": "imessage", "sentBy": {"kind": "human", "handle": "web-abc123"},
+           "content": {"type": "text", "text": "YES"}, "space": {"id": "s"}, "receivedBy": {"id": "r"}}
+    assert parse_inbound(msg) is None
+    msg["sentBy"]["handle"] = "+15129470245"
+    assert parse_inbound(msg) is not None

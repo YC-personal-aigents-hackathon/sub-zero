@@ -25,7 +25,7 @@ CLARIFY = (
     "or change a cap (\"Set my IronGym cap to $35\"). Which would you like?"
 )
 
-_MONEY = r"\$?\s*(\d+(?:\.\d{1,2})?)"
+_MONEY = r"\$?\s*(?<![\w.])(\d+(?:\.\d{1,2})?)(?![eE]\d)"
 _NEGATED_OR_HYPOTHETICAL = re.compile(
     r"\b(?:not|never|don'?t|dont|do not|won'?t|shouldn'?t|cannot|can'?t|no need|if|what if|"
     r"suppose|hypothetical|would it|\"|')\b|[\"\u201c\u201d]",
