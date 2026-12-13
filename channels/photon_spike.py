@@ -49,14 +49,25 @@ def _headers() -> dict:
 
 
 async def check() -> None:
+    """Verify credentials by listing received messages.
+
+    Finding: SDK 0.6.0 `projects.get` raises ResponseValidationError against the live
+    API (raw GET works), so we use list_messages, which validates fine.
+    """
     from photon_api import AsyncPhoton
-    from photon_api.rpc_generated import GetProjectInput
+    from photon_api.rpc_generated import ListMessagesInput
 
     async with AsyncPhoton(headers=_headers()) as photon:
-        p = await photon.projects.get(
-            GetProjectInput.model_validate({"path": {"projectId": _env("PHOTON_PROJECT_ID")}})
+        page = await photon.projects.list_messages(
+            ListMessagesInput.model_validate({
+                "path": {"id": _env("PHOTON_PROJECT_ID")},
+                "query": {"direction": "received", "pageSize": 5},
+            })
         )
-        print(f"Connected to {p.name} ({p.projectId})")
+        print(f"OK: {len(page.items)} recent message(s)")
+        for m in page.items:
+            d = m.model_dump(mode="json")
+            print(" ", d.get("platform"), (d.get("content") or {}).get("text"))
 
 
 async def run() -> None:
