@@ -10,6 +10,8 @@
 
 ## R2. Photon iMessage channel (unverified)
 
+> **Spike notes (rcvgonzales, from the docs; not yet run live):** Our key format (`pho_sk_`) is Photon **Beta (2.0)**: REST at `https://api.photon.codes/v1`, Python client `photonhq-api==0.6.0`, headers `Authorization: Bearer <key>` and `Photon-Version: 2026-07-01`. Needs the project id (`pho_prj_...`). Inbound: Socket.IO (`/v1/projects/<id>/events/ws`, no public URL) or a webhook to a public HTTPS URL (Standard Webhooks signing). Outbound: `projects.send_message` with `spaceId`, `senderId` (= `receivedBy.id`), `parentMessageId`, idempotency key. iMessage on Beta supports text, attachments, voice, replies, read receipts, typing. Spike: `channels/photon_spike.py`.
+
 - **Decision**: Adapter receives inbound messages by webhook, calls the agent API, and posts replies. Approval requests carry a text summary; screenshot attached if Photon supports images, otherwise a link to the screenshot on the dashboard.
 - **Rationale**: Photon is required for the demo and has the highest setup risk, so it starts first.
 - **Open**: Image support and webhook shape are PRD open items. Ask at kickoff.
@@ -28,7 +30,7 @@
 - **LangGraph**: `agent/loop.py` defines a `StateGraph` with nodes `parse_intent`, `observe`, `propose` (OpenAI), `policy` (plain code, no model), `execute` (Notte), `await_approval` (`interrupt`), `verify` (plain code). A conditional edge sends any `Block` or `NeedsApproval` result away from `execute`. Playbook replay is a second path into the same `policy` node. State is checkpointed with `PostgresSaver` on Supabase.
 - **Supabase**: schema in `supabase/migrations/`. Postgres enums for the status fields. RLS: anon key read-only on dashboard-visible tables; the agent uses the service-role key.
 - **Secrets**: the service-role key and OpenAI key exist only in the agent's environment inside the smol machine and never reach the dashboard, traces or prompts. The smol network allowlist adds the Supabase host and `api.openai.com`.
-- **Risk**: LangGraph tracing with TraceRoot is unverified (spike in T004). LangGraph adds a learning curve; keep the graph to the nodes above.
+- **Tracing**: TraceRoot documents LangChain/LangGraph auto-instrumentation and Notte and smol machines integrations (traceroot.ai/docs/integrations). Confirm in spike T004 that a LangGraph run shows up as one trace with the policy node visible. LangGraph adds a learning curve; keep the graph to the nodes above.
 
 ## R4. Approval and cancel-pending state
 

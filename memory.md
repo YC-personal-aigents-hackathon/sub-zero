@@ -39,11 +39,45 @@ Files: `PRD.md`, `AGENTS.md`, `specs/001-cancel-subscription-agent/{plan,researc
 Interface: `supabase/migrations/0001_init.sql` and the `events` table are the contract between agent and dashboard.
 Gotchas: Service-role key and OpenAI key only in the agent env. OpenAI model ids and LangGraph + TraceRoot tracing are unverified; spike in T004.
 
+### 2026-12-13 | rcvgonzales | T015 | DONE
+What: `agent/intent.py` parses track / cancel / status / update_cap / unknown. Rules handle explicit phrasings first; optional LLM classifier (`openai_classifier()`, uses `MODEL_LOOP`) only for the rest. `update_cap` needs an explicit amount and is never produced from a model guess. Unknown returns a clarifying question.
+Files: `agent/intent.py`, `tests/unit/test_intent.py`, `agent/__init__.py`, `tests/__init__.py`, `tests/unit/__init__.py`.
+Interface: `parse_intent(text, classifier=None) -> Intent(name, service, monthly_price, cap, clarification)`; `parse_decision(text) -> "approved"|"declined"|None` for yes/no replies (use in T032).
+Gotchas: Empty `__init__.py` files overlap with T001 (shyam-1905); harmless on merge. Caller applies the cap change to Subscription and VirtualCard and logs it.
+
 ### 2026-12-13 | shyam-1905 | T061, T007 (schema half) | DONE
 What: Applied `supabase/migrations/0001_init.sql` to the Subzero Supabase project via the Supabase MCP. 9 tables (subscriptions, virtual_cards, cancel_requests, action_log, approvals, offers, receipts, playbooks, events), enums, RLS on all, anon read-only on all but `playbooks`, Realtime on `events`, `subscriptions`, `cancel_requests`. A trigger keeps `virtual_cards.limit` equal to `subscriptions.cap`.
 Files: `supabase/migrations/0001_init.sql`.
 Interface: `subscriptions.user_ref` is the channel user id. `events.type` is one of step, block, approval_requested, viewer_url, done. Agent writes with the service-role key; dashboard reads with the anon key.
 Gotchas: Anon read is public, so demo data only. `playbooks` has no anon policy on purpose. The `rls_auto_enable()` advisory is a Supabase-provided function, not ours. The access layer `agent/ledger.py` (rest of T007) is still to write. Project URL: https://opjmwnbdhsukjzrwgxnk.supabase.co
+
+### 2026-12-13 | rcvgonzales | T005 | CHANGED
+What: `channels/photon_spike.py` written (Socket.IO in, `send_message` out, stub agent uses `parse_intent`). Imports verified; NOT yet run live: needs `PHOTON_PROJECT_ID` (`pho_prj_...`) and a paired phone. Our key is Photon Beta (2.0), so `photonhq-api==0.6.0`, host `api.photon.codes`. Image support: Beta iMessage supports attachments; send shape still to confirm live.
+Files: `channels/photon_spike.py`, `channels/__init__.py`, `research.md` (R2 note).
+Gotchas: Add `photonhq-api==0.6.0`, `python-socketio[asyncio_client]`, `aiohttp` to pyproject (T002, shyam-1905). Env names: `PHOTON_API_KEY`, `PHOTON_PROJECT_ID`.
+
+### 2026-12-13 | shyam-1905 | tool install | DONE
+What: Installed on the lead's machine: Notte CLI 0.0.96 (~/.local/bin), smolvm 1.41.1 (brew), traceroot-cli 0.11.0 and @photon-ai/cli 3.6.0 (npm global), Notte browser skill. Added MCP servers (project scope, local `.mcp.json`, not pushed): notte, traceroot, primitive-docs, plus supabase.
+Files: `AGENTS.md` (new "Tool setup" section), `research.md` R3b.
+Needs: Each person must log in themselves: `notte login`, `traceroot login`, Photon sign-up and key, then `/mcp` sign-in for notte, traceroot. OpenAI, Photon, Primitive credits must be redeemed on BuilderBase.
+Gotchas: TraceRoot has LangGraph, Notte and smol machines integrations, so the tracing risk is smaller. Python SDKs (notte-sdk, smolmachines, traceroot, langgraph, openai) are not installed yet; they go in `pyproject.toml` (T002, shyam-1905). System Python is 3.9, the project needs 3.12 (use `uv`).
+
+### 2026-12-13 | shyam-1905 | T002 (partial) | DONE
+What: Created `pyproject.toml` (Python >=3.12, managed by uv) with `smolmachines` (import `from smol import Machine`) and `photonhq-api==0.6.0` (import `from photon_api import Photon`). Both import cleanly. Added `.gitignore` (`.venv/`, `.env`, `__pycache__/`).
+Files: `pyproject.toml`, `uv.lock`, `.gitignore`.
+Gotchas: Use `uv sync` then `uv run ...`; do not pip install into system Python 3.9. `smolvm` on PyPI is a different project, use `smolmachines`. Still to add under T002: fastapi, uvicorn, pytest, langgraph, langgraph-checkpoint-postgres, langchain-openai, openai, supabase, psycopg, notte-sdk, traceroot, `.env.example`.
+
+### 2026-12-13 | shyam-1905 | T002 + skeleton | DONE
+What: Added all Python deps (fastapi, langgraph, openai, supabase, notte-sdk, traceroot, pytest...) and `.env.example`. Created stubs matching the AGENTS.md interfaces: `agent/{api,loop,policy,approval,verify,ledger,trace,browser,playbook,config}.py`, `adapters/base.py`, `channels/{photon,web}.py`, `mocksites/server.py`, `eval/*`, `infra/smol/Smolfile`. `policy.check` already enforces the hard cap (P1). Everything else raises NotImplementedError or returns placeholders.
+Files: see above. Owners fill in their own stubs; do not rename modules or signatures without updating AGENTS.md.
+Needs: `cp .env.example .env`, fill keys, then `uv sync` and `uv run python -m agent.config` (lists missing keys). Photon and TraceRoot projects are created by each person logging in (`photon login`, `traceroot login`); put keys in `.env` only.
+Gotchas: traceroot SDK on PyPI is 0.5.2 (CLI is 0.11.0). Smol allowlist in `infra/smol/Smolfile` is a comment until T004.
+
+### 2026-12-13 | shyam-1905 | TraceRoot setup | DONE
+What: Ran `npx -y traceroot-cli@0.10.0 setup --project 81a34196-e79d-4f35-987b-b1d8a147bfd3`; smoke trace sent and setup reported complete. `agent/trace.init()` enables LANGCHAIN and OPENAI integrations and runs on FastAPI startup.
+Files: `agent/trace.py`, `agent/api.py`, `.env.example`, `.claude/skills/traceroot-instrument-repo/`.
+Needs: Each teammate gets the TraceRoot key privately and sets `TRACEROOT_API_KEY` and `TRACEROOT_HOST_URL=https://app.traceroot.ai` in `.env`. Load `.env` with `load_dotenv()` before use. Run tests with `TRACEROOT_ENABLED=false`.
+Gotchas: `.traceroot/` is self-gitignored (holds the key). Still to do: Photon project, then wrap `/chat` in an outer `@observe` span once it exists.
 
 ### 2026-12-13 13:05 | sumanthvelagala | T009 T010 | CHANGED
 What: Interface stubs for the Notte browser wrapper and the site-adapter base. Types are real (Element, Observation, Action, ActResult, RenewalState); Browser methods raise NotImplementedError until T009 lands.

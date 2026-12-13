@@ -25,7 +25,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 **Purpose**: Repo skeleton and the integration spike that de-risks the four sponsor tools (research.md R1, R2)
 
 - [ ] T001 Create the directory layout from plan.md (`agent/`, `channels/`, `adapters/`, `mocksites/variants/seen/`, `mocksites/variants/heldout/`, `eval/`, `dashboard/`, `supabase/migrations/`, `infra/smol/`, `tests/unit/`, `tests/integration/`, `tests/contract/`) with empty `__init__.py` files where Python needs them
-- [ ] T002 Create `pyproject.toml` (Python 3.12; fastapi, uvicorn, pytest, langgraph, langgraph-checkpoint-postgres, langchain-openai, openai, supabase, psycopg, and the Notte, TraceRoot and Photon SDKs) and `.env.example` listing every key name (OpenAI, Supabase URL/anon/service-role, Notte, TraceRoot, Photon) and `MODEL_LOOP` / `MODEL_REVIEWER`; add `.env` to `.gitignore`
+- [x] T002 Create `pyproject.toml` (Python 3.12; fastapi, uvicorn, pytest, langgraph, langgraph-checkpoint-postgres, langchain-openai, openai, supabase, psycopg, and the Notte, TraceRoot and Photon SDKs) and `.env.example` listing every key name (OpenAI, Supabase URL/anon/service-role, Notte, TraceRoot, Photon) and `MODEL_LOOP` / `MODEL_REVIEWER`; add `.env` to `.gitignore`
 - [ ] T003 [P] Create `agent/config.py` loading env values (models, keys, DB path, mock-site base URL) in one place
 - [ ] T004 Spike: in `infra/smol/spike.py`, boot a smol machine with explicit `network.mode` allowlist and `resources`, open one Notte session against mock site 1 over CDP, emit one TraceRoot span. Record what worked and the real SDK calls in a short note at the top of `research.md` R1
 - [ ] T005 [P] Spike: in `channels/photon_spike.py`, get a hello round trip (message in, reply out) through Photon against a stub agent; note whether image attachments and the inbound webhook shape are supported (research.md R2)
@@ -59,7 +59,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 **Independent Test**: quickstart.md scenario 1 against the baseline mock site, approving through the web button
 
-- [ ] T015 [P] [US1] Implement intent parsing in `agent/intent.py` (track, cancel, status, update_cap, unknown) using config key `MODEL_LOOP`; unknown intents return a clarifying question (FR-003); `update_cap` updates `Subscription.cap` and the virtual card limit only on an explicit user command and logs it (FR-011)
+- [x] T015 [P] [US1] Implement intent parsing in `agent/intent.py` (track, cancel, status, update_cap, unknown) using config key `MODEL_LOOP`; unknown intents return a clarifying question (FR-003); `update_cap` updates `Subscription.cap` and the virtual card limit only on an explicit user command and logs it (FR-011)
 - [ ] T016 [P] [US1] Implement `agent/verify.py`: reload `billing_url` via `agent/browser.py`, call the adapter's `renewal_state`, pass only if renewal is off and no renewal date; return evidence text (FR-018)
 - [ ] T017 [P] [US1] Unit test `tests/unit/test_verify.py`: passes on "renewal: off", fails when a renewal date is present, fails on missing text
 - [ ] T018 [US1] Implement the agent as a LangGraph `StateGraph` in `agent/loop.py` per research.md R3b: `observe` and `propose` call `MODEL_LOOP` with observation + goal + `agent/lessons.md`; `policy` is a plain-code node calling `agent/policy.py`; `execute` runs via `agent/browser.py` and logs an ActionLog row with `ActionLog.policy_result`; emit a step span and an `events` row; at the final confirm step route to `await_approval`
