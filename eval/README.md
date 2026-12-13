@@ -21,6 +21,18 @@ A JSON manifest looks like this. The directory fixes its split.
 
 If neither team source is available, the runner uses eight offline fixtures. Use `--source fixtures` to choose these explicitly. The three reserved combinations vary price and route. They are local controls. The scripted driver recognizes `retention_popup` and `call_wall_with_chat` and marks unsupported patterns as failures. It declines requests to spend, approves final cancellation and requires a receipt plus verified renewal off.
 
+## Review a baseline
+
+`python -m eval.reviewer` selects the latest completed v1 run by the modification time of its seen-failures file. To pin the input explicitly and inspect output before using it, use this command.
+
+```sh
+uv run --frozen python -m eval.reviewer eval/results/v1/RUN_ID/seen-failures.json --lessons /tmp/reviewed-lessons.md
+```
+
+The default destination is `agent/lessons.md`. Only failed seen cases are eligible. The reviewer passes known pattern and event codes, failure reasons and step counts to `MODEL_REVIEWER`. It rejects mixed splits, raw browser data, repeated JSON keys, site identifiers and selectors. Unsupported drivers, execution errors and empty inputs produce no model call. An actionable run requires `MODEL_REVIEWER` and `OPENAI_API_KEY` in the environment. Never commit environment values.
+
+The existing graph reads the lesson file on every proposal. It still checks policy and renewal evidence in code. The offline integration test changes a temporary lesson file between requests on the same compiled graph. It verifies prompt loading only. Demonstrating an improvement requires a candidate whose behavior uses the lesson.
+
 ## Scoring and review
 
 - Every registered variant runs once in an isolated graph. Steps count graph policy decisions. The denominator includes failures and safe stops. A safe stop earns zero passes.
