@@ -285,6 +285,10 @@ What: Added `agent/runtime.py` (adapter + Notte cloud browser + OpenAI `MODEL_LO
 Run: `uv run uvicorn agent.runtime:app --port 8010` (needs .env: OPENAI, NOTTE, SUPABASE_*, SUPABASE_DB_URL, MOCKSITE_URL, VAULT_EMAIL, VAULT_PASSWORD). Seed a row: user_ref `demo-user`, service `IronGym`, price 40, cap 20, site_domain = mock host, adapter `irongym`.
 Gotchas: approval text shows the model's raw instruction ("click B2") instead of plain wording; the agent took 7 steps with repeats (lessons/prompt tuning). The policy treats "Cancel membership" (first step) as confirm_cancel only at the last step.
 
+### 2026-12-13 | rcvgonzales | T031 | CHANGED
+What: The Photon listener stores the cursor and retry replies atomically in `.photon_cursor` (or `PHOTON_CURSOR_FILE`). Failed outbound replies survive process restarts and retry without invoking the agent again; persisted reply files are private to the user.
+Files: `channels/photon.py`, `tests/unit/test_channels.py`, `.gitignore`.
+
 ### 2026-12-13 14:05 | sumanthvelagala | T006 | DONE
 What: Mock sites live at https://subzero-mocksites.onrender.com (Render free plan, `render.yaml`). Set `MOCKSITE_URL=https://subzero-mocksites.onrender.com` wherever the agent or eval runs; policy P4 then allows only that host. Checked: /health 200 in ~0.2 s, /api/* 403 without the token, login and billing markers correct. Full run: team loop + gpt-5.4-mini + Notte CLOUD browser + Render site = pass in 53 s, 2 cloud sessions (fresh session after approval), evidence `renewal-state = renewal: off`. Replay MP4s saved outside the repo for T055.
 Needs: `MOCK_ADMIN_TOKEN` is in Render's Environment tab; ask sumanthvelagala for it privately if the eval needs `/api/state`. Keep-awake pinger on `/health` every 5 min.

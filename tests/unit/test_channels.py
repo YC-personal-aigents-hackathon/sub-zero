@@ -180,3 +180,54 @@ def test_adapters_never_log_message_content(capsys):
     photon.handle_inbound(msg("m2", text=secret), chat_fn=lambda *a: {"reply": "echo " + secret}, send_fn=boom)
     out = capsys.readouterr()
     assert "hunter2" not in out.out + out.err
+
+
+def test_cursor_roundtrip_and_bad_files(tmp_path):
+    f = str(tmp_path / "cur")
+    assert photon.load_cursor(f) == 0                       # missing file: start from new events
+    photon.save_cursor(41, f); photon.save_cursor(42, f)
+    assert photon.load_cursor(f) == 42
+    (tmp_path / "cur").write_text("garbage"); assert photon.load_cursor(f) == 0
+    (tmp_path / "cur").write_text("-5"); assert photon.load_cursor(f) == 0
+    photon.save_cursor(7, str(tmp_path / "no" / "such" / "dir"))   # unwritable: must not raise
+    assert not (tmp_path / "cur.tmp").exists()
+
+
+def test_cursor_file_env_override(tmp_path, monkeypatch):
+    monkeypatch.setenv("PHOTON_CURSOR_FILE", str(tmp_path / "c"))
+    photon.save_cursor(9)
+    assert photon.load_cursor() == 9
+
+
+def test_pending_reply_survives_restart_without_rerunning_agent(tmp_path):
+    path = str(tmp_path / "cursor")
+    user = "+15551230000"
+    photon._pending.clear()
+    photon._routes.clear()
+    photon._seen.clear()
+    photon._routes[user] = ("space", "agent")
+    photon._pending["m9"] = (user, "Cancelled; renewal is off.")
+    assert photon.save_cursor(9, path)
+    assert photon.save_pending(path)
+    assert (tmp_path / "cursor").stat().st_mode & 0o777 == 0o600
+
+    # New process: restore its delivery route, retry only the reply and keep the cursor.
+    photon._pending.clear()
+    photon._routes.clear()
+    photon._seen.clear()
+    assert photon.load_cursor(path) == 9
+    restored = photon.load_pending(path)
+    photon._pending.update(restored)
+    photon._seen.update(restored)
+    assert photon._routes[user] == ("space", "agent") and "m9" in photon._seen
+    runs = []
+    assert photon.handle_inbound(
+        msg("m9"), chat_fn=lambda *args: runs.append(args) or {"reply": "unexpected"}
+    ) is None
+    assert runs == []
+    sent = []
+    assert photon.retry_pending(lambda uid, text: sent.append((uid, text))) == 0
+    assert sent == [(user, "Cancelled; renewal is off.")]
+    assert photon.save_pending(path)
+    assert photon.load_pending(path) == {}
+    assert photon.load_cursor(path) == 9
