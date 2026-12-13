@@ -115,8 +115,8 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 **Independent Test**: quickstart.md scenario 4
 
-- [ ] T037 [P] [US4] Build seen variants in `mocksites/variants/seen/` (target 9): retention popup, call-only with chat route, survey loop, pause trap, email-only, hidden link, double confirm, plus the no-online-route variant; each with an adapter in `adapters/` and a `has_online_route` flag
-- [ ] T038 [P] [US4] Build 3 held-out variants in `mocksites/variants/heldout/` using patterns not copied from the seen set; adapters in `adapters/`
+- [x] T037 [P] [US4] Build seen variants in `mocksites/variants/seen/` (target 9): retention popup, call-only with chat route, survey loop, pause trap, email-only, hidden link, double confirm, plus the no-online-route variant; each with an adapter in `adapters/` and a `has_online_route` flag
+- [x] T038 [P] [US4] Build 3 held-out variants in `mocksites/variants/heldout/` using patterns not copied from the seen set; adapters in `adapters/`
 - [x] T039 [US4] Implement the "phone number listed" behaviour in `agent/loop.py`: tell the user, and if the site has chat or email use it through the browser (FR-025); no-route sites finish as `stopped_safely` with the ledger unchanged
 - [x] T040 [US4] Implement `eval/run_eval.py`: run every variant, record `{variant, outcome, steps}`, compute pass rate and average steps for seen and held-out separately, report `stopped_safely` separately, and log a TraceRoot eval run with `EvalRun.candidate_version` of `v1` or `v2`
 - [ ] T058 [US4] Add a bench runner in `eval/bench.py`: clone `personal-agent-bench`, wire our agent in as a Harbor custom agent, run the public tasks for baseline (`v1`) and improved (`v2`), and run the 6 held-out tasks when they release at 15:45; save public and held-out scores separately in `eval/results/` and log them to TraceRoot (research.md R7b, FR-027)
