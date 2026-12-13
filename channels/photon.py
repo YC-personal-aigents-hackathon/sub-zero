@@ -296,17 +296,21 @@ def save_pending(path: Optional[str] = None) -> bool:
 def post_chat(channel: str, user_id: str, text: str) -> dict:
     """POST /chat on the agent API. Returns the JSON body."""
     import httpx
+    from agent.credential_access import photon_proof
 
     base = os.environ.get("AGENT_API_URL", "http://localhost:8000")
     r = httpx.post(f"{base}/chat", json={"channel": channel, "user_id": user_id, "text": text},
-                  timeout=int(os.environ.get("AGENT_TIMEOUT", "240")))
+                   headers={"X-Photon-Proof": photon_proof(user_id)},
+                   timeout=int(os.environ.get("AGENT_TIMEOUT", "240")))
     r.raise_for_status()
     return r.json()
 
 
 def _is_slow(text: str) -> bool:
     """Cancel requests and YES/NO answers start a browser run, so say so right away."""
-    from agent import intent
+    from agent import credential_access, intent
+    if credential_access.has_password_label(text):
+        return False
     return intent.parse_decision(text) is not None or intent.parse_intent(text).name == "cancel"
 
 

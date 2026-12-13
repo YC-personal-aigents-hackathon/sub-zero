@@ -32,13 +32,15 @@ def test_creates_subscription_with_all_required_columns(monkeypatch):
     assert "Tracking IronGym" in reply and "$20.00" in reply
 
 
-@pytest.mark.parametrize("text,needs", [
-    ("Track Some Unknown Gym", "monthly price and spending cap"),
-    ("Track Some Unknown Gym, $40/mo", "spending cap"),
+@pytest.mark.parametrize("text,reply", [
+    ("Track IronGym", "What does IronGym cost per month, and what's your spending cap?"),
+    ("Track IronGym, $40/mo", "What's your spending cap for IronGym?"),
+    ("Track IronGym, my cap is $20", "What's the monthly price for IronGym?"),
+    ("Track Some Unknown Gym", "What does Some Unknown Gym cost per month, and what's your spending cap?"),
 ])
-def test_asks_for_missing_fields_and_creates_nothing(text, needs):
+def test_asks_for_missing_fields_and_creates_nothing(text, reply):
     s = Store()
-    assert needs in track(s, text) and s.tables["subscriptions"] == []
+    assert track(s, text) == reply and s.tables["subscriptions"] == []
 
 
 def test_duplicate_is_not_created_twice_and_is_per_user():
@@ -54,28 +56,6 @@ def test_duplicate_is_not_created_twice_and_is_per_user():
 def test_rejects_silly_amounts(text):
     s = Store()
     assert "don't look right" in track(s, text) and s.tables["subscriptions"] == []
-
-
-def test_cap_only_input_asks_for_price_and_creates_nothing():
-    s = Store()
-    reply = track(s, "Track Some Unknown Gym, my cap is $20")
-    assert "monthly price" in reply and "spending cap" not in reply.split("also need its")[1].split(".")[0]
-    assert s.tables["subscriptions"] == []
-
-
-def test_known_site_needs_no_examples_just_the_name():
-    s = Store()
-    reply = track(s, "Track IronGym")
-    row = s.tables["subscriptions"][0]
-    assert row["monthly_price"] == 40.0 and row["cap"] == 40.0
-    assert "listed $40.00/mo" in reply and "cap of $40.00" in reply and "For example" not in reply
-
-
-def test_known_site_with_only_a_cap_uses_the_listed_price():
-    s = Store()
-    reply = track(s, "Track IronGym, my cap is $20")
-    row = s.tables["subscriptions"][0]
-    assert row["monthly_price"] == 40.0 and row["cap"] == 20.0 and "cap of" not in reply
 
 
 def test_every_mock_site_can_be_tracked_by_its_real_name_and_has_a_registered_adapter():

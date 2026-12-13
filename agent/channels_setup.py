@@ -14,6 +14,8 @@ from channels import pairing, web
 
 
 def mount_channels(app, service) -> None:
-    web.chat_fn = lambda channel, user_id, text: service.chat(api.ChatBody(channel=channel, user_id=user_id, text=text))
+    web.chat_fn = lambda channel, user_id, text: service.chat(
+        api.ChatBody(channel=channel, user_id=user_id, text=text), trusted=True,
+    )
     app.include_router(web.router)
     app.include_router(pairing.router)

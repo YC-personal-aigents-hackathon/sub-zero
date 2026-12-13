@@ -12,6 +12,7 @@ from typing import Callable, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from agent import approval, config, policy, trace, verify
+from agent.vault import LoginRequired
 
 
 class CredentialLeak(RuntimeError):
@@ -32,6 +33,7 @@ class CredentialGuard:
 class State(TypedDict, total=False):
     request_id: str
     traceparent: str | None  # Internal checkpoint data, separate from the model and policy inputs.
+    login_version: str | None  # Used to invalidate approval if the saved login changes.
     goal: str
     context: dict
     observation: str
@@ -184,6 +186,8 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
                 return fn(s)
             except CredentialLeak:
                 return finish(s, "fail", "P5: credential detected; run stopped")
+            except LoginRequired as exc:
+                return finish(s, "stopped_safely", str(exc))
             except Exception:
                 # Do not persist raw exception text: providers can echo credentials.
                 return finish(s, "fail", "Run failed safely; renewal has not been verified off.")

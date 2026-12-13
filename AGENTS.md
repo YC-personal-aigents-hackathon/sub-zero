@@ -16,6 +16,7 @@ Hackathon: Sun 2026-12-13, SF. Held-out tasks 15:45, submit on BuilderBase by 17
 - Policy, verification and ledger changes are **code, never the model**. Credentials reach the browser only as vault placeholders.
 - **Stack**: Python 3.12 + LangGraph for the agent (approval is a LangGraph `interrupt`, checkpointed to Postgres), OpenAI models, Supabase (Postgres, Realtime, RLS) for the database, Next.js for the dashboard, FastAPI for the agent API, Notte, smol machines, TraceRoot, Photon. Settled.
 - **Secrets**: the Supabase service-role key and OpenAI key live only in the agent's environment; the dashboard gets the anon key only.
+- **Subscription logins**: passwords enter through the credentials PUT endpoint and live in the subscription's Notte vault. The chat guard runs before intent parsing. Signed subscription links authorize the credential endpoints and vault-backed cancellation from raw web chat. See [the credentials API contract](specs/001-cancel-subscription-agent/contracts/credentials-api.md).
 - **Virtual card**:
 - **Benchmark**: held-out tasks are personal-agent-bench tasks released at 15:45, not our mock sites. Report public and held-out scores separately. Our variants are extra evidence.
 - All four sponsor tools must appear in one run: smol machines, Notte, TraceRoot, Photon.
@@ -51,7 +52,7 @@ Each owner pushes a stub with signatures and docstrings before filling it in, so
 | `adapters/base.py` | sumanthvelagala | loop, verify | see `contracts/site-adapter.md` |
 | `supabase/migrations/` + `events` table | cliu78 | agent, dashboard | schema in data-model.md; agent writes `events`, dashboard reads via Realtime |
 | `agent/policy.py` | shyam-1905 | loop, playbook | `check(action, context) -> Allow / Block / NeedsApproval`; `effective_price(action) -> Decimal | None` |
-| `agent/api.py` | shyam-1905 | channels, dashboard |
+| `agent/api.py` | shyam-1905 | channels, dashboard | Subscription detail, credential PUT/DELETE and ledger login metadata in `contracts/credentials-api.md` |
 | `channels/*.py` | rcvgonzales | api | `send(user_id, text, image_ref)` |
 
 ## How we stay in sync

@@ -8,16 +8,17 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from threading import RLock
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from langgraph.types import Command
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
-from agent import config, deals, intent, ledger, loop, messages, playbook, policy, trace, track
+from agent import config, credential_access, deals, intent, ledger, loop, messages, playbook, policy, trace, track, vault
 
 log = logging.getLogger(__name__)
 
@@ -40,16 +41,18 @@ class SupabaseStore:
     def update(self, table, values, **filters):
         query = ledger.client().table(table).update(values)
         for key, value in filters.items():
-            query = query.eq(key, value)
+            query = query.is_(key, "null") if value is None else query.eq(key, value)
         return query.execute().data
 
 
 class Service:
-    def __init__(self, store=None, dependency_factory=None, checkpointer=None, playbooks=None):
+    def __init__(self, store=None, dependency_factory=None, checkpointer=None, playbooks=None, credential_vault=None):
         self.store = store if store is not None else SupabaseStore()
         self.dependency_factory = dependency_factory
         self.checkpointer = checkpointer
         self.playbooks = playbooks  # agent.playbook Store (US6): None = never replay or save
+        self.credential_vault = credential_vault if credential_vault is not None else vault.Vault(self.store)
+        self.login_links = credential_access.LoginLinks()
         self.graphs = {}
         self.lock = RLock()          # guards the table of per-user locks only
         self._user_locks = {}
@@ -65,6 +68,61 @@ class Service:
             raise HTTPException(404, "Unknown id or subscription")
         return rows[0]
 
+    @staticmethod
+    def subscription_view(subscription):
+        status = vault.status(subscription)
+        return {k: subscription[k] for k in ("id", "service", "monthly_price", "cap", "status")} | {
+            "site_url": status["site_url"],
+            "login_username": status["login_username"],
+            "has_credentials": status["has_credentials"],
+            "credentials_updated_at": status["updated_at"],
+        }
+
+    def login_access(self, subscription, token="", trusted_user=None):
+        return (
+            trusted_user is not None and subscription["user_ref"] == trusted_user
+            or credential_access.matches(token, self.login_links.token(subscription))
+        )
+
+    def require_login_access(self, subscription, token="", trusted_user=None):
+        if not self.login_access(subscription, token, trusted_user):
+            raise HTTPException(403, "Open your secure subscription link to manage this login.")
+
+    def save_credentials(self, subscription_id, body, token):
+        owner = self.one("subscriptions", id=subscription_id)["user_ref"]
+        with self.lock_for(owner):
+            subscription = self.one("subscriptions", id=subscription_id)
+            self.require_login_access(subscription, token)
+            site_url = body.site_url or subscription.get("site_url")
+            try:
+                if not site_url:
+                    mock_url = os.getenv("MOCKSITE_URL", "http://localhost:8001")
+                    site_url = mock_url if urlsplit(mock_url).hostname == subscription["site_domain"] else (
+                        f"https://{subscription['site_domain']}"
+                    )
+                site_url = vault.site_origin(site_url)
+            except ValueError:
+                raise HTTPException(400, "Enter a valid HTTPS website URL.") from None
+            password = body.password.get_secret_value()
+            if password == body.username or (len(password) >= 4 and (password in body.username or password in site_url)):
+                raise HTTPException(400, "Enter the password only in the password field.")
+            try:
+                self.credential_vault.save(subscription, site_url, body.username, password)
+            except vault.VaultError as exc:
+                raise HTTPException(502, str(exc)) from None
+            saved = self.subscription_view(self.one("subscriptions", id=subscription_id))
+            return {k: saved[k] for k in ("has_credentials", "login_username", "credentials_updated_at")}
+
+    def clear_credentials(self, subscription_id, token):
+        owner = self.one("subscriptions", id=subscription_id)["user_ref"]
+        with self.lock_for(owner):
+            subscription = self.one("subscriptions", id=subscription_id)
+            self.require_login_access(subscription, token)
+            try:
+                self.credential_vault.clear(subscription)
+            except vault.VaultError as exc:
+                raise HTTPException(502, str(exc)) from None
+
     def subscriptions(self, user_id=None):
         rows = self.store.rows("subscriptions", **({"user_ref": user_id} if user_id else {}))
         result = []
@@ -72,7 +130,9 @@ class Service:
             history = []
             for request in self.store.rows("cancel_requests", subscription_id=s["id"]):
                 history.extend(self.store.rows("action_log", request_id=request["id"]))
-            result.append({k: s[k] for k in ("id", "service", "monthly_price", "cap", "status")} | {"history": history})
+            view = self.subscription_view(s)
+            view.pop("credentials_updated_at")
+            result.append(view | {"history": history})
         return result
 
     @staticmethod
@@ -202,24 +262,34 @@ class Service:
         subscription = self.one("subscriptions", id=request["subscription_id"])
         return messages.over_cap_message(subscription["service"], blocks[-1]["action"]["amount"], subscription["cap"])
 
-    def final_reply(self, request_id, result, reply):
+    def final_reply(self, request_id, result, reply, *, token="", trusted_user=None):
         """Plain-language wording for a finished run; leaves in-progress replies alone."""
         if result.get("state") != "done" and not result.get("outcome"):
             return reply
         request = self.one("cancel_requests", id=request_id)
         subscription = self.one("subscriptions", id=request["subscription_id"]) if request else None
+        if subscription and reply == "Login required.":
+            return self.login_reply(subscription, token, trusted_user)
         service = (subscription or {}).get("service") or "your subscription"
         return messages.final_message(service, result.get("outcome"), reply)
 
-    def response(self, request_id, result):
+    @staticmethod
+    def chat_reply(reply):
+        return {"reply": reply, "request_id": None, "pending_approval": None}
+
+    def login_reply(self, subscription, token="", trusted_user=None):
+        link = self.login_links.url(subscription, grant=self.login_access(subscription, token, trusted_user))
+        return f"Add your login securely so I can sign in for you: {link}"
+
+    def response(self, request_id, result, *, token="", trusted_user=None):
         pending = self.pending(request_id)
         reply = pending["summary"] if pending else result.get("reply", "Cancellation is running.")
         if not pending:
             over = None if result.get("outcome") == "pass" else self.over_cap_reply(request_id)
-            reply = over or self.final_reply(request_id, result, reply)
+            reply = over or self.final_reply(request_id, result, reply, token=token, trusted_user=trusted_user)
         return {"reply": reply, "request_id": request_id, "pending_approval": pending}
 
-    def approve(self, approval_id, decision, channel):
+    def approve(self, approval_id, decision, channel, *, token="", trusted_user=None):
         a = self.one("approvals", id=approval_id)
         owner = self.one("subscriptions", id=self.one("cancel_requests", id=a["request_id"])["subscription_id"]).get("user_ref")
         with self.lock_for(owner):
@@ -228,12 +298,21 @@ class Service:
                 raise HTTPException(409, "Approval already decided")
             request = self.one("cancel_requests", id=a["request_id"])
             subscription = self.one("subscriptions", id=request["subscription_id"])
+            if subscription.get("vault_id"):
+                self.require_login_access(subscription, token, trusted_user)
             graph = self.graph(request, subscription)
             cfg = {"configurable": {"thread_id": request["id"]}, "recursion_limit": 300}
             # Refresh cap from storage: approval can never override a lowered cap.
             snapshot = graph.get_state(cfg)
             if not snapshot.next:
                 raise HTTPException(409, "Request is not awaiting approval")
+            previous_login = snapshot.values.get("login_version")
+            if previous_login:
+                self.require_login_access(subscription, token, trusted_user)
+            login_changed = previous_login != subscription.get("credentials_updated_at")
+            if login_changed:
+                # The approval is for the account observed before the wait.
+                decision = "declined"
             graph.update_state(cfg, {"context": {"cap": subscription["cap"], "site_domain": subscription["site_domain"]}})
             changed = self.store.update("approvals", {"status": decision, "channel": channel, "decided_at": now()}, id=approval_id, status="pending")
             if not changed:
@@ -241,9 +320,22 @@ class Service:
             with trace.resume_request(request["id"], snapshot.values.get("traceparent")):
                 result = graph.invoke(Command(resume=decision == "approved"), cfg)
                 self.save_playbook(request["id"], subscription, graph, cfg, result)
-                return self.response(request["id"], result)
+                response = self.response(request["id"], result, token=token, trusted_user=trusted_user)
+                if login_changed:
+                    response["reply"] = "The login changed while I waited. I stopped this run. Start a new cancellation when you're ready."
+                return response
 
-    def chat(self, body):
+    def chat(self, body, *, token="", trusted=False):
+        trusted_user = body.user_id if trusted else None
+        if credential_access.has_password_label(body.text):
+            rows = self.store.rows("subscriptions", user_ref=body.user_id)
+            subscription = next((s for s in rows if self.login_access(s, token, trusted_user)), None)
+            if subscription is None and len(rows) == 1:
+                subscription = rows[0]
+            link = self.login_links.url(subscription, grant=bool(
+                subscription and self.login_access(subscription, token, trusted_user)
+            ))
+            return self.chat_reply(f"Please don't send passwords in chat. Add your login securely here: {link}")
         with self.lock_for(body.user_id):
             decision = intent.parse_decision(body.text)
             if decision:
@@ -255,11 +347,16 @@ class Service:
                 if len(pending) > 1:
                     raise HTTPException(409, "Choose a specific approval in the dashboard")
                 if pending:
-                    return self.approve(pending[0]["id"], decision, body.channel)
+                    return self.approve(pending[0]["id"], decision, body.channel, token=token, trusted_user=trusted_user)
             parsed = intent.parse_intent(body.text)
             reply = parsed.clarification or "Please name a tracked subscription."
             if parsed.name == "track":
-                reply = track.track_subscription(self.store, body.user_id, parsed)
+                reply = track.track_subscription(
+                    self.store, body.user_id, parsed,
+                    login_link=lambda s, created: self.login_links.url(
+                        s, grant=created or self.login_access(s, token, trusted_user),
+                    ),
+                )
             elif parsed.name == "status":
                 rows = self.subscriptions(body.user_id)
                 if parsed.service:
@@ -283,6 +380,8 @@ class Service:
                 if len(candidates) != 1:
                     raise HTTPException(400, "Name one subscription")
                 s = candidates[0]
+                if s.get("vault_id") and not self.login_access(s, token, trusted_user):
+                    return self.chat_reply(self.login_reply(s))
                 if parsed.name == "update_cap" and not (0 <= parsed.cap <= track.MAX_AMOUNT):
                     reply = "That cap doesn't look right. Please give an amount between $0 and $100,000."
                 elif parsed.name == "update_cap":
@@ -303,19 +402,39 @@ class Service:
                         result = graph.invoke(
                             {"request_id": request["id"], "traceparent": trace.traceparent(),
                              "goal": f"Cancel {s['service']} and verify renewal off",
-                             "context": {"cap": s["cap"], "site_domain": s["site_domain"]}},
+                             "context": {"cap": s["cap"], "site_domain": s["site_domain"]},
+                             "login_version": s.get("credentials_updated_at")},
                             cfg,
                         )
                         self.save_playbook(request["id"], s, graph, cfg, result)
-                        return self.response(request["id"], result)
-            return {"reply": reply, "request_id": None, "pending_approval": None}
+                        return self.response(request["id"], result, token=token, trusted_user=trusted_user)
+            return self.chat_reply(reply)
 
 
 class ChatBody(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     channel: Literal["imessage", "web"]
     user_id: str = Field(min_length=1)
-    text: str = Field(min_length=1)
+    text: str = Field(min_length=1, repr=False, exclude=True)
+
+
+class CredentialsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    site_url: str | None = Field(default=None, min_length=1, max_length=2048, repr=False)
+    username: str = Field(min_length=1, max_length=254, repr=False)
+    password: SecretStr = Field(min_length=1, max_length=1024, repr=False, exclude=True)
+
+    @field_validator("site_url", "username", mode="before")
+    @classmethod
+    def strip_login_metadata(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("password")
+    @classmethod
+    def nonblank_password(cls, value):
+        if not value.get_secret_value().strip():
+            raise ValueError("Password is required.")
+        return value
 
 
 class ApprovalBody(BaseModel):
@@ -334,8 +453,9 @@ def create_app(service=None):
 
     app = FastAPI(title="subzero-agent", lifespan=lifespan)
     app.state.service = service if service is not None else Service()
-    app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("DASHBOARD_ORIGIN", "http://localhost:3000")],
-                       allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"])
+    origin = os.getenv("DASHBOARD_ORIGIN") or app.state.service.login_links.url()
+    app.add_middleware(CORSMiddleware, allow_origins=[origin],
+                       allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Content-Type", "Authorization"])
 
     @app.exception_handler(RequestValidationError)
     async def bad_input(request, exc):
@@ -350,17 +470,43 @@ def create_app(service=None):
         return {"ok": True, "missing_env": config.missing()}
 
     @app.post("/chat")
-    def chat(body: ChatBody):
-        return app.state.service.chat(body)
+    def chat(body: ChatBody, response: Response, authorization: str = Header(default=""),
+             x_photon_proof: str = Header(default="")):
+        response.headers["Cache-Control"] = "no-store"
+        trusted = body.channel == "imessage" and credential_access.matches(
+            x_photon_proof, credential_access.photon_proof(body.user_id),
+        )
+        return app.state.service.chat(body, token=credential_access.bearer(authorization), trusted=trusted)
 
     @app.post("/approve")
-    def approve(body: ApprovalBody):
-        return app.state.service.approve(body.approval_id, body.decision, body.channel)
+    def approve(body: ApprovalBody, authorization: str = Header(default="")):
+        return app.state.service.approve(
+            body.approval_id, body.decision, body.channel, token=credential_access.bearer(authorization),
+        )
 
     @app.get("/ledger")
-    def get_ledger(user_id: str | None = None):
+    def get_ledger(response: Response, user_id: str | None = None):
         # Optional filter: the dashboard passes its per-browser user id; no parameter = every row.
+        response.headers["Cache-Control"] = "no-store"
         return app.state.service.subscriptions(user_id or None)
+
+    @app.get("/subscriptions/{subscription_id}")
+    def get_subscription(subscription_id: str, response: Response, authorization: str = Header(default="")):
+        service = app.state.service
+        subscription = service.one("subscriptions", id=subscription_id)
+        service.require_login_access(subscription, credential_access.bearer(authorization))
+        response.headers["Cache-Control"] = "no-store"
+        return service.subscription_view(subscription)
+
+    @app.put("/subscriptions/{subscription_id}/credentials")
+    def put_credentials(subscription_id: str, body: CredentialsBody, response: Response,
+                        authorization: str = Header(default="")):
+        response.headers["Cache-Control"] = "no-store"
+        return app.state.service.save_credentials(subscription_id, body, credential_access.bearer(authorization))
+
+    @app.delete("/subscriptions/{subscription_id}/credentials", status_code=204)
+    def delete_credentials(subscription_id: str, authorization: str = Header(default="")):
+        app.state.service.clear_credentials(subscription_id, credential_access.bearer(authorization))
 
     @app.get("/requests/{request_id}")
     def get_request(request_id: str):

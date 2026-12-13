@@ -43,6 +43,9 @@ import re
 import time
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from urllib.parse import quote, quote_plus
+
+from agent import vault
 
 ActionType = Literal[
     "click",        # target = element id
@@ -294,12 +297,14 @@ class Browser:
         idle_timeout_min: int = 10,
         max_duration_min: int = 30,
         secrets: Optional[Dict[str, str]] = None,  # values for {{vault:<field>}}; default: env VAULT_<FIELD>
+        vault_site_url: Optional[str] = None,  # exact allowed origin for stored login fills
     ) -> None:
         if backend not in ("local", "cloud"):
             raise ValueError("backend must be 'local' or 'cloud'")
         self.backend = backend
         self.headless = headless
         self.vault_id = vault_id
+        self.vault_site_url = vault_site_url
         self.solve_captchas = solve_captchas
         self.idle_timeout_min = idle_timeout_min
         self.max_duration_min = max_duration_min
@@ -349,6 +354,8 @@ class Browser:
         if self.backend == "cloud":
             self._closed_session = s
         self._viewer_url = None
+        if self.vault_id:
+            self._secrets.clear()
 
     def open(self, url: str) -> Observation:
         """Start the session (if not started) and go to `url`. Returns the first observation."""
@@ -390,20 +397,20 @@ class Browser:
             el = Element(
                 id=f"{prefix}{counters[prefix]}", role=role,
                 text=self._scrub(_label(a, info, role)),
-                href=info.get("href") if role == "link" else None,
-                options=info.get("options") if role == "select" else None,
-                testid=info.get("testid"),
-                state=info.get("state") if role in ("input", "select", "checkbox") else None,
+                href=self._scrub_optional(info.get("href")) if role == "link" else None,
+                options=[self._scrub(option) for option in info.get("options", [])] if role == "select" else None,
+                testid=self._scrub_optional(info.get("testid")),
+                state=self._scrub_optional(info.get("state")) if role in ("input", "select", "checkbox") else None,
             )
             elements.append(el)
             self._targets[el.id] = (el, sel)
 
         meta = nobs.metadata
         return Observation(
-            url=page.get("url") or meta.url, title=page.get("title") or meta.title or "",
+            url=self._scrub(page.get("url") or meta.url), title=self._scrub(page.get("title") or meta.title),
             text=self._scrub(self._page_text()), elements=elements,
             modal_open=bool(page["modal"]), captcha_present=bool(page["captcha"]),
-            testids={k: self._scrub(v) for k, v in page["testids"].items()},
+            testids={self._scrub(k): self._scrub(v) for k, v in page["testids"].items()},
         )
 
     def reload(self) -> Observation:
@@ -482,7 +489,7 @@ class Browser:
                 return ActResult(False, f"unknown action type {t!r}")
             ok = bool(getattr(r, "success", True))
             err = None if ok else self._scrub(str(getattr(r, "message", "action failed")))[:300]
-            return ActResult(ok, err, self._current_url())
+            return ActResult(ok, err, self.current_url())
         except Exception as e:  # page-level failures never crash the loop
             return ActResult(False, self._scrub(f"{type(e).__name__}: {e}")[:300], None)
 
@@ -508,7 +515,7 @@ class Browser:
 
     def current_url(self) -> Optional[str]:
         """URL of the current page (policy P4 checks its domain)."""
-        return None if self._session is None else self._current_url()
+        return None if self._session is None else self._scrub_optional(self._current_url())
 
     # ------------------------------------------------------------------ cloud extras
 
@@ -599,7 +606,30 @@ class Browser:
         except Exception:
             return None
 
-    def _resolve_secret(self, value: str) -> Optional[str]:
+    def has_login_for(self, url: str) -> bool:
+        if self.vault_id:
+            try:
+                return bool(self.vault_site_url and vault.site_origin(url) == self.vault_site_url)
+            except ValueError:
+                return False
+        return all(self._secrets.get(key) or os.environ.get(f"VAULT_{key.upper()}") for key in ("email", "password"))
+
+    def _resolve_secret(self, value: str):
+        if self.vault_id and _PLACEHOLDER.search(value):
+            match = _PLACEHOLDER.fullmatch(value)
+            name = match[1] if match else None
+            if name not in _LOGIN_FIELDS or not self.has_login_for(self._current_url() or ""):
+                return None
+            if not self._secrets:
+                self._secrets = vault.browser_secrets(self.vault_id, self.vault_site_url)
+            # The cloud resolves its native placeholders server-side. The local browser
+            # receives a SecretStr that serializes as a placeholder in SDK diagnostics.
+            from notte_core.credentials import EMAIL, PASSWORD, USERNAME
+            from notte_core.credentials.types import ValueWithPlaceholder
+
+            placeholder = {"email": EMAIL, "username": USERNAME, "password": PASSWORD}[name]
+            return placeholder if self.backend == "cloud" else ValueWithPlaceholder(self._secrets[name], placeholder)
+
         missing = []
         def sub(m: "re.Match") -> str:
             name = m.group(1)
@@ -616,13 +646,22 @@ class Browser:
         text = text or ""
         known = list(self._secrets.items()) + [(k[6:].lower(), v) for k, v in os.environ.items()
                                                if k.startswith("VAULT_")]
-        for name, secret in known:
-            if secret and len(secret) >= 4:
-                text = text.replace(secret, "{{vault:%s}}" % name)
-        return text
+        replacements = {
+            spelling: "{{vault:%s}}" % name
+            for name, secret in known if secret and (len(secret) >= 4 or (name == "password" and self.vault_id))
+            for spelling in (secret, quote(secret, safe=""), quote_plus(secret))
+        }
+        if not replacements:
+            return text
+        pattern = "|".join(re.escape(secret) for secret in sorted(replacements, key=len, reverse=True))
+        return re.sub(pattern, lambda match: replacements[match[0]], text)
+
+    def _scrub_optional(self, text: Optional[str]) -> Optional[str]:
+        return self._scrub(text) if text is not None else None
 
 
 _PLACEHOLDER = re.compile(r"\{\{vault:([a-zA-Z0-9_]+)\}\}")
+_LOGIN_FIELDS = {"email", "username", "password"}
 
 # One round trip that reads everything observe() needs from the DOM. __SELECTORS__ is replaced
 # with the CSS selectors of the elements Notte found, so labels/options/hrefs come from the page.
