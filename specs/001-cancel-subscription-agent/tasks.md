@@ -135,12 +135,15 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 **Independent Test**: quickstart.md scenario 5
 
-- [ ] T044 [P] [US5] Make the agent write an `events` row (types `step`, `block`, `approval_requested`, `viewer_url`, `done`) at each point, and enable Realtime on the table (contracts/agent-api.md)
+- [x] T044 [P] [US5] Make the agent write an `events` row (types `step`, `block`, `approval_requested`, `viewer_url`, `done`) at each point, and enable Realtime on the table (contracts/agent-api.md)
 - [ ] T062 [US5] Scaffold the Next.js app in `dashboard/` (App Router, TypeScript, `@supabase/supabase-js`) with env vars for the Supabase URL, anon key and agent API URL
 - [ ] T045 [P] [US5] Build the chat panel and approval button in `dashboard/app/page.tsx` (Next.js App Router), sending to `/chat` and `/approve` on the agent API
 - [ ] T046 [US5] Add the ledger table to `dashboard/` (service, price, cap, status, history) reading Supabase with the anon key and updating through Realtime
 - [ ] T047 [US5] Add the live browser iframe in `dashboard/` from the `viewer_url` event; hide it when the session ends
 - [ ] T048 [US5] Add the replay list: store recording URL and trace URL on `CancelRequest` after each run (from Notte and `agent/trace.py`) and list them in `dashboard/`
+- [ ] T066 [P] [US5] Dashboard approval card in `dashboard/`: show pending `approvals` rows (summary, screenshot, scope) via Realtime with Approve and Decline buttons calling `/approve`; over-cap offers show the hard-limit refusal and no Approve button
+- [ ] T067 [P] [US5] Dashboard policy timeline in `dashboard/`: stream the `events` table (steps, blocks with rule id, approvals) so every P1 to P5 block is visible during the demo
+- [ ] T068 [US5] Dashboard run and deploy notes: `dashboard/README.md`, `.env.example` (`NEXT_PUBLIC_SUPABASE_URL`, anon key only, `NEXT_PUBLIC_AGENT_API_URL`), agent `DASHBOARD_ORIGIN` for CORS, and a reachable URL for the demo (anon key only; never the service-role key)
 
 **Checkpoint**: Dashboard usable on stage
 
@@ -203,10 +206,10 @@ GitHub members of `YC-personal-aigents-hackathon/sub-zero`. Role-to-person mappi
 
 | Owner | Area | Tasks |
 |---|---|---|
-| `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup | T001 T002 T003 T011 T012 T018 T019 T020 T021 T024 T025 T027 T028 T039 T053 T057 T059 T060 |
+| `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup, Next.js web dashboard and web chat | T001 T002 T003 T011 T012 T018 T019 T020 T021 T024 T025 T027 T028 T039 T053 T057 T059 T060 T044 T045 T046 T047 T048 T062 T066 T067 T068 |
 | `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 T063 T064 T065 |
 | `rcvgonzales` | Photon and web channels, intent parsing, tests | T005 T015 T017 T022 T029 T030 T031 T032 T033 T034 T035 T036 |
-| `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer, Next.js dashboard | T007 T008 T023 T026 T040 T041 T042 T043 T044 T045 T046 T047 T048 T054 T058 T061 T062 |
+| `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer | T007 T008 T023 T026 T040 T041 T042 T043 T054 T058 T061 |
 | All | T052 (full quickstart run), T056 (rehearsal) | T052 T056 |
 
 Cross-owner hand-offs (agree the interface first, see `AGENTS.md`): `agent/browser.py` (Sumanth) is called by the loop (Shyam); `agent/ledger.py` and `agent/trace.py` (cliu78) are called by everyone; `agent/api.py` (Shyam) is called by channels (rcvgonzales) and the dashboard (cliu78); `agent/loop.py` (Shyam) is edited by T039 (Shyam) and T050 (Sumanth), so T050 waits for T018.
