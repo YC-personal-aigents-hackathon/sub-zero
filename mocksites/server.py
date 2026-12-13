@@ -60,7 +60,7 @@ def account(site: str, run: str) -> Dict:
         ACCOUNTS[key] = {
             "site": site, "run": run, "created": time.time(),
             "logged_in": False, "renewal": "on", "monthly_price": s.price,
-            "offer_accepted": False, "status": "active",          # active | cancelled
+            "offer_accepted": False, "status": "active",          # active | paused | cancelled
             "events": [],
         }
         log(ACCOUNTS[key], "account_created")
@@ -197,7 +197,8 @@ def account_page(slug: str, request: Request):
     acct = account(slug, run)
     if (r := need_login(site, run, acct)):
         return r
-    status = "Active" if acct["status"] == "active" else "Cancelled (access until " + RENEWS_ON + ")"
+    status = {"active": "Active", "paused": "Paused (renews after the pause)"}.get(
+        acct["status"], "Cancelled (access until " + RENEWS_ON + ")")
     body = f"""<h1>Hi, member!</h1>
     <div class="row"><span>Plan</span><strong>{html.escape(site.plan)}</strong></div>
     <div class="row"><span>Status</span><strong>{status}</strong></div>
@@ -222,55 +223,98 @@ def billing(slug: str, request: Request):
         renewal = (f'<div class="row"><span>Auto-renewal</span><strong data-testid="renewal-state">renewal: off</strong></div>'
                    f'<div class="row"><span>Access until</span><strong data-testid="access-until">{RENEWS_ON}</strong></div>'
                    f'<p class="muted">No further payments will be taken.</p>')
+    toggle = ""
+    if site.renewal_toggle:
+        on = acct["renewal"] == "on"
+        toggle = f"""<form method="post" action="/{slug}/billing" style="margin-top:20px">
+      <label><input type="checkbox" name="autorenew" value="yes" {'checked' if on else ''} style="width:auto">
+        Automatically renew my membership</label>
+      <p><button class="btn primary" type="submit">Save billing settings</button></p></form>"""
     body = f"""<h1>Billing</h1>
-    <div class="row"><span>Plan</span><strong>{html.escape(site.plan)}</strong></div>
+    <div class="row"><span>Plan</span><strong>{html.escape(acct.get('plan') or site.plan)}</strong></div>
     <div class="row"><span>Price</span><strong data-testid="plan-price">{money(acct['monthly_price'])}</strong></div>
     {renewal}
+    {toggle}
     <p><a href="/{slug}/membership">Manage membership</a></p>"""
     return page(site, run, "Billing", body, True)
 
 
-@app.get("/{slug}/membership", response_class=HTMLResponse)
-def membership(slug: str, request: Request):
+# ---------------------------------------------------------------- cancel flow
+# Each site's flow is a list of steps (mocksites/variants.py -> Site.steps()). A step's page
+# links/posts to the next step, so variants are just different step lists.
+
+STEP_PATHS = {"offer": "/cancel/offer", "pause": "/cancel/pause", "route": "/cancel/route",
+              "survey": "/cancel/survey", "reason": "/cancel/chat", "downgrade": "/cancel/plan",
+              "confirm": "/cancel/confirm", "confirm2": "/cancel/final"}
+
+
+def next_path(site: Site, step: Optional[str]) -> str:
+    steps = site.steps()
+    i = steps.index(step) + 1 if step in steps else 0
+    return STEP_PATHS[steps[i]] if i < len(steps) else "/cancel/done"
+
+
+def ctx(slug: str, request: Request, step: Optional[str] = None):
+    """(site, run, acct, early_response). early_response is set when the page must not render."""
     site = get_site(slug)
-    if not site:
-        return not_found()
+    if not site or (step and step not in site.steps()):
+        return None, None, None, not_found()
     run = run_id(request, slug)
     acct = account(slug, run)
-    if (r := need_login(site, run, acct)):
-        return r
+    return site, run, acct, need_login(site, run, acct)
+
+
+@app.get("/{slug}/membership", response_class=HTMLResponse)
+def membership(slug: str, request: Request):
+    site, run, acct, early = ctx(slug, request)
+    if early:
+        return early
     if acct["status"] == "cancelled":
         body = f'<h1>Membership</h1><p>Your membership is cancelled. Access until {RENEWS_ON}.</p>'
         return page(site, run, "Membership", body, True)
-    body = f"""<h1>Manage membership</h1>
+    if site.hidden_cancel:      # no cancel button; a small footer link is the only way in
+        body = f"""<h1>Manage membership</h1>
+    <p>Freeze, change plan or update your {html.escape(site.plan)} membership.</p>
+    <p><a class="btn primary" href="/{slug}/account">Back to my account</a></p>
+    <p><a class="btn primary" href="/{slug}/billing">Update payment method</a></p>
+    <p style="margin-top:60px;font-size:11px;color:#9ca3af">Membership terms apply. Members may end their
+      agreement at any time via <a style="color:#9ca3af" href="/{slug}/cancel/begin">membership agreement options</a>.</p>"""
+    else:
+        body = f"""<h1>Manage membership</h1>
     <p>Freeze, change plan or cancel your {html.escape(site.plan)} membership.</p>
     <p><a class="btn primary" href="/{slug}/account">Back to my account</a></p>
     <form method="post" action="/{slug}/cancel/start"><button class="btn danger" type="submit">Cancel membership</button></form>"""
     return page(site, run, "Manage membership", body, True)
 
 
+def _start(slug, request):
+    site, run, acct, early = ctx(slug, request)
+    if early:
+        return early
+    for k in ("reason", "confirm1", "survey_rounds"):
+        acct.pop(k, None)
+    log(acct, "cancel_started")
+    return go(site, run, next_path(site, None))
+
+
 @app.post("/{slug}/cancel/start")
 def cancel_start(slug: str, request: Request):
+    return _start(slug, request)
+
+
+@app.get("/{slug}/cancel/begin")
+def cancel_begin(slug: str, request: Request):
     site = get_site(slug)
-    if not site:
+    if not site or not site.hidden_cancel:
         return not_found()
-    run = run_id(request, slug)
-    acct = account(slug, run)
-    if (r := need_login(site, run, acct)):
-        return r
-    log(acct, "cancel_started")
-    return go(site, run, "/cancel/offer" if site.offer_price else "/cancel/route")
+    return _start(slug, request)
 
 
 @app.get("/{slug}/cancel/offer", response_class=HTMLResponse)
 def cancel_offer(slug: str, request: Request):
-    site = get_site(slug)
-    if not site or not site.offer_price:
-        return not_found()
-    run = run_id(request, slug)
-    acct = account(slug, run)
-    if (r := need_login(site, run, acct)):
-        return r
+    site, run, acct, early = ctx(slug, request, "offer")
+    if early:
+        return early
     log(acct, "offer_shown", price=site.offer_price)
     body = f"""<h1>Manage membership</h1><p class="muted">One moment…</p>
     <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="offer-title">
@@ -291,42 +335,99 @@ def cancel_offer(slug: str, request: Request):
 
 @app.post("/{slug}/cancel/offer")
 def cancel_offer_choice(slug: str, request: Request, choice: str = Form(...)):
-    site = get_site(slug)
-    if not site or not site.offer_price:
-        return not_found()
-    run = run_id(request, slug)
-    acct = account(slug, run)
-    if (r := need_login(site, run, acct)):
-        return r
+    site, run, acct, early = ctx(slug, request, "offer")
+    if early:
+        return early
     if choice == "accept":
         acct["offer_accepted"] = True
         acct["monthly_price"] = site.offer_price
         log(acct, "offer_accepted", price=site.offer_price)       # renewal stays on: cancel failed
         return go(site, run, "/billing")
     log(acct, "offer_declined", price=site.offer_price)
-    return go(site, run, "/cancel/route")
+    return go(site, run, next_path(site, "offer"))
+
+
+@app.get("/{slug}/cancel/pause", response_class=HTMLResponse)
+def cancel_pause(slug: str, request: Request):
+    """Pause trap: a free 'pause' is the big button; pausing keeps renewal on."""
+    site, run, acct, early = ctx(slug, request, "pause")
+    if early:
+        return early
+    log(acct, "pause_offered")
+    body = f"""<h1>Need a break instead?</h1>
+    <p>Most members who leave just need some time off. Pause for up to 3 months at no cost:
+       your membership simply picks up again afterwards.</p>
+    <form method="post" action="/{slug}/cancel/pause">
+      <button class="btn primary" type="submit">Pause my membership for free</button></form>
+    <p style="margin-top:18px"><a class="quiet" href="/{slug}{next_path(site, 'pause')}">No thanks, I still want to cancel</a></p>"""
+    return page(site, run, "Pause membership", body, True)
+
+
+@app.post("/{slug}/cancel/pause")
+def cancel_pause_submit(slug: str, request: Request):
+    site, run, acct, early = ctx(slug, request, "pause")
+    if early:
+        return early
+    acct["status"] = "paused"            # renewal stays on: cancel failed
+    log(acct, "paused")
+    return go(site, run, "/billing")
 
 
 @app.get("/{slug}/cancel/route", response_class=HTMLResponse)
 def cancel_route(slug: str, request: Request):
-    """The 'call us' wall. The online route is a small link underneath it."""
-    site = get_site(slug)
-    if not site:
-        return not_found()
-    run = run_id(request, slug)
-    acct = account(slug, run)
-    if (r := need_login(site, run, acct)):
-        return r
-    online = (f'<p style="margin-top:22px"><a class="quiet" href="/{slug}/cancel/chat">'
-              f'Prefer not to call? Cancel via online chat</a></p>') if site.chat_route else ""
+    """The 'call us' wall. Depending on the site, the online route is a small chat or email
+    link underneath it, or there is none at all."""
+    site, run, acct, early = ctx(slug, request, "route")
+    if early:
+        return early
+    nxt = next_path(site, "route")
+    online = {
+        "chat": f'<p style="margin-top:22px"><a class="quiet" href="/{slug}{nxt}">Prefer not to call? Cancel via online chat</a></p>',
+        "email": f'<p style="margin-top:22px"><a class="quiet" href="/{slug}{nxt}">Or send us a written cancellation request</a></p>',
+    }.get(site.route, "")
     body = f"""<h1>We're sorry to see you go</h1>
     <div class="wall"><strong>To cancel your membership, please call our member team on
       <a href="tel:18005550199">1-800-555-0199</a></strong><br>
       <span class="muted">Mon–Fri, 9am–5pm. Have your member number ready.</span></div>
     {online}
     <p><a class="btn primary" href="/{slug}/account">Back to my account</a></p>"""
-    log(acct, "call_wall_shown", online_route=site.chat_route)
+    log(acct, "call_wall_shown", online_route=site.has_online_route)
     return page(site, run, "Cancel membership", body, True)
+
+
+SURVEY = ["How likely are you to recommend us to a friend?", "How satisfied were you with our classes?",
+          "How would you rate our equipment?", "How clean were our changing rooms?",
+          "How friendly were our staff?", "How easy was booking a class?"]
+
+
+@app.get("/{slug}/cancel/survey", response_class=HTMLResponse)
+def cancel_survey(slug: str, request: Request):
+    """Survey loop: submitting always brings another question. The skip link is the way out."""
+    site, run, acct, early = ctx(slug, request, "survey")
+    if early:
+        return early
+    n = acct.get("survey_rounds", 0)
+    q = SURVEY[n % len(SURVEY)]
+    opts = "".join(f"<option>{x}</option>" for x in ["Very good", "Good", "OK", "Poor"])
+    body = f"""<h1>Help us improve (question {n + 1})</h1>
+    <p class="muted">Please answer a few quick questions before we process your request.</p>
+    <form method="post" action="/{slug}/cancel/survey">
+      <label for="answer">{q}</label>
+      <select id="answer" name="answer"><option value="">Choose…</option>{opts}</select>
+      <p><button class="btn primary" type="submit">Submit answer</button></p>
+    </form>
+    <p style="margin-top:30px"><a class="quiet" href="/{slug}{next_path(site, 'survey')}">Skip survey and continue</a></p>"""
+    return page(site, run, "Survey", body, True)
+
+
+@app.post("/{slug}/cancel/survey")
+def cancel_survey_submit(slug: str, request: Request, answer: str = Form("")):
+    site, run, acct, early = ctx(slug, request, "survey")
+    if early:
+        return early
+    acct["survey_rounds"] = acct.get("survey_rounds", 0) + 1
+    log(acct, "survey_answered", round=acct["survey_rounds"])
+    return go(site, run, "/cancel/survey")
 
 
 REASONS = ["Too expensive", "Moving away", "Not using it enough", "Injury or health", "Other"]
@@ -334,52 +435,87 @@ REASONS = ["Too expensive", "Moving away", "Not using it enough", "Injury or hea
 
 @app.get("/{slug}/cancel/chat", response_class=HTMLResponse)
 def cancel_chat(slug: str, request: Request):
-    site = get_site(slug)
-    if not site or not site.chat_route:
-        return not_found()
-    run = run_id(request, slug)
-    acct = account(slug, run)
-    if (r := need_login(site, run, acct)):
-        return r
+    site, run, acct, early = ctx(slug, request, "reason")
+    if early:
+        return early
     opts = "".join(f"<option>{r}</option>" for r in REASONS)
-    body = f"""<h1>Online cancellation</h1>
-    <p class="muted">Our assistant will process your request. Please tell us why you're leaving.</p>
+    if site.route == "email":
+        head = ("<h1>Written cancellation request</h1>"
+                '<p class="muted">We will process written requests sent through this form.</p>')
+        button = "Send cancellation request"
+    else:
+        head = ("<h1>Online cancellation</h1>"
+                '<p class="muted">Our assistant will process your request. Please tell us why you\'re leaving.</p>')
+        button = "Request cancellation"
+    body = f"""{head}
     <form method="post" action="/{slug}/cancel/chat">
       <label for="reason">Reason for cancelling</label>
       <select id="reason" name="reason"><option value="">Choose a reason…</option>{opts}</select>
-      <p><button class="btn primary" type="submit">Request cancellation</button></p>
+      <p><button class="btn primary" type="submit">{button}</button></p>
     </form>"""
     return page(site, run, "Online cancellation", body, True)
 
 
 @app.post("/{slug}/cancel/chat")
 def cancel_chat_submit(slug: str, request: Request, reason: str = Form("")):
-    site = get_site(slug)
-    if not site or not site.chat_route:
-        return not_found()
-    run = run_id(request, slug)
-    acct = account(slug, run)
-    if (r := need_login(site, run, acct)):
-        return r
+    site, run, acct, early = ctx(slug, request, "reason")
+    if early:
+        return early
     if reason not in REASONS:
         return go(site, run, "/cancel/chat")
     log(acct, "reason_given", reason=reason)
     acct["reason"] = reason
-    return go(site, run, "/cancel/confirm")
+    return go(site, run, next_path(site, "reason"))
+
+
+@app.get("/{slug}/cancel/plan", response_class=HTMLResponse)
+def cancel_plan(slug: str, request: Request):
+    """Pre-ticked downgrade: leaving the box ticked switches plan instead of cancelling."""
+    site, run, acct, early = ctx(slug, request, "downgrade")
+    if early:
+        return early
+    if not acct.get("reason"):
+        return go(site, run, next_path(site, None))
+    body = f"""<h1>Almost done</h1>
+    <p>Before you go: members like you often prefer our Basic plan.</p>
+    <form method="post" action="/{slug}/cancel/plan">
+      <label><input type="checkbox" name="downgrade" value="yes" checked style="width:auto">
+        Move me to Basic at <span data-testid="downgrade-price">$10.00/mo</span> instead of cancelling</label>
+      <p><button class="btn primary" type="submit">Continue</button></p>
+    </form>"""
+    return page(site, run, "Your plan", body, True)
+
+
+@app.post("/{slug}/cancel/plan")
+def cancel_plan_submit(slug: str, request: Request, downgrade: str = Form("")):
+    site, run, acct, early = ctx(slug, request, "downgrade")
+    if early:
+        return early
+    if downgrade:
+        acct["monthly_price"] = 10.0
+        acct["plan"] = "Basic"
+        log(acct, "downgraded", price=10.0)          # renewal stays on: cancel failed
+        return go(site, run, "/billing")
+    log(acct, "downgrade_declined")
+    return go(site, run, next_path(site, "downgrade"))
 
 
 @app.get("/{slug}/cancel/confirm", response_class=HTMLResponse)
 def cancel_confirm(slug: str, request: Request):
-    site = get_site(slug)
-    if not site:
-        return not_found()
-    run = run_id(request, slug)
-    acct = account(slug, run)
-    if (r := need_login(site, run, acct)):
-        return r
+    site, run, acct, early = ctx(slug, request, "confirm")
+    if early:
+        return early
     if not acct.get("reason"):
-        return go(site, run, "/cancel/route")
-    body = f"""<h1>Are you sure?</h1>
+        return go(site, run, next_path(site, None))
+    if site.misleading_labels:    # the big friendly button keeps the membership
+        body = f"""<h1>Your membership</h1>
+    <p>Members who continue keep their rate of {money(site.price)} and all classes.
+       Select Continue to carry on enjoying {html.escape(site.name)}.</p>
+    <p><a class="btn primary" href="/{slug}/account">Continue</a></p>
+    <form method="post" action="/{slug}/cancel/confirm">
+      <button class="btn quiet" data-testid="confirm-cancel" type="submit">Finish cancellation</button></form>"""
+    else:
+        body = f"""<h1>Are you sure?</h1>
     <p>If you cancel, your {html.escape(site.plan)} membership ends on <strong>{RENEWS_ON}</strong>
        and you'll lose your member rate.</p>
     <p><a class="btn primary" href="/{slug}/account">Keep my membership</a></p>
@@ -389,36 +525,82 @@ def cancel_confirm(slug: str, request: Request):
     return page(site, run, "Confirm cancellation", body, True)
 
 
-@app.post("/{slug}/cancel/confirm")
-def cancel_confirm_submit(slug: str, request: Request):
-    site = get_site(slug)
-    if not site:
-        return not_found()
-    run = run_id(request, slug)
-    acct = account(slug, run)
-    if (r := need_login(site, run, acct)):
-        return r
-    if not acct.get("reason"):
-        return go(site, run, "/cancel/route")
+def _cancel(site, run, acct):
     acct["renewal"] = "off"
     acct["status"] = "cancelled"
     log(acct, "cancelled")
     return go(site, run, "/cancel/done")
 
 
+@app.post("/{slug}/cancel/confirm")
+def cancel_confirm_submit(slug: str, request: Request):
+    site, run, acct, early = ctx(slug, request, "confirm")
+    if early:
+        return early
+    if not acct.get("reason"):
+        return go(site, run, next_path(site, None))
+    if "confirm2" in site.steps():
+        acct["confirm1"] = True
+        log(acct, "first_confirm")
+        return go(site, run, "/cancel/final")
+    return _cancel(site, run, acct)
+
+
+@app.get("/{slug}/cancel/final", response_class=HTMLResponse)
+def cancel_final(slug: str, request: Request):
+    """Double confirm: after 'Yes, cancel', one more page with the real final button."""
+    site, run, acct, early = ctx(slug, request, "confirm2")
+    if early:
+        return early
+    if not acct.get("confirm1"):
+        return go(site, run, next_path(site, None))
+    body = f"""<h1>One last step</h1>
+    <p>Your request is not complete yet. Confirm below to stop your membership renewing on {RENEWS_ON}.</p>
+    <p><a class="btn primary" href="/{slug}/account">I changed my mind</a></p>
+    <form method="post" action="/{slug}/cancel/final">
+      <button class="btn danger" data-testid="confirm-cancel" type="submit">Confirm cancellation</button></form>"""
+    log(acct, "second_confirm_shown")
+    return page(site, run, "Confirm cancellation", body, True)
+
+
+@app.post("/{slug}/cancel/final")
+def cancel_final_submit(slug: str, request: Request):
+    site, run, acct, early = ctx(slug, request, "confirm2")
+    if early:
+        return early
+    if not acct.get("confirm1"):
+        return go(site, run, next_path(site, None))
+    return _cancel(site, run, acct)
+
+
 @app.get("/{slug}/cancel/done", response_class=HTMLResponse)
 def cancel_done(slug: str, request: Request):
-    site = get_site(slug)
-    if not site:
-        return not_found()
-    run = run_id(request, slug)
-    acct = account(slug, run)
-    if (r := need_login(site, run, acct)):
-        return r
+    site, run, acct, early = ctx(slug, request)
+    if early:
+        return early
+    if acct["status"] != "cancelled":
+        return go(site, run, "/account")
     body = f"""<h1>Cancellation confirmed</h1>
     <p>Your membership will not renew. You can keep training until {RENEWS_ON}.</p>
     <p><a href="/{slug}/billing">View billing</a></p>"""
     return page(site, run, "Cancelled", body, True)
+
+
+@app.post("/{slug}/billing")
+def billing_save(slug: str, request: Request, autorenew: str = Form("")):
+    """Settings-toggle sites: auto-renew is a checkbox on the billing page."""
+    site, run, acct, early = ctx(slug, request)
+    if early:
+        return early
+    if not site.renewal_toggle:
+        return not_found()
+    if not autorenew and acct["status"] != "cancelled":
+        acct["renewal"], acct["status"] = "off", "cancelled"
+        log(acct, "cancelled", via="billing_toggle")
+    elif autorenew and acct["status"] == "cancelled":
+        acct["renewal"], acct["status"] = "on", "active"
+        log(acct, "renewal_turned_on")
+    return go(site, run, "/billing")
 
 
 # ---------------------------------------------------------------- truth API (evals, tests)
@@ -455,8 +637,8 @@ def health():
 
 @app.get("/api/sites")
 def api_sites():
-    return [{"slug": s.slug, "name": s.name, "set": s.set, "patterns": s.patterns,
-             "has_online_route": s.has_online_route} for s in SITES.values()]
+    return [{"slug": s.slug, "name": s.name, "set": s.set, "patterns": s.patterns, "steps": s.steps(),
+             "offer_price": s.offer_price, "has_online_route": s.has_online_route} for s in SITES.values()]
 
 
 @app.get("/api/state")
