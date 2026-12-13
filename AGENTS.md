@@ -26,7 +26,7 @@ Hackathon: Sun 2026-12-13, SF. Held-out tasks 15:45, submit on BuilderBase by 17
 | Owner (GitHub) | Area | Tasks (see `tasks.md`) |
 |---|---|---|
 | `shyam-1905` | Agent core: loop, policy, approval, API skeleton, repo setup | T001 T002 T003 T011 T012 T018 T019 T020 T021 T024 T025 T027 T028 T039 T053 T057 T059 T060 |
-| `sumanthvelagala` | Browser wrapper, mock sites, smol machine, verifier, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 |
+| `sumanthvelagala` | Browser wrapper, mock sites, smol machine, verifier, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 T063 T064 T065 |
 | `rcvgonzales` | Photon + web channels, intent parsing, tests | T005 T015 T017 T022 T029 T030 T031 T032 T033 T034 T035 T036 |
 | `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer, Next.js dashboard | T007 T008 T023 T026 T040 T041 T042 T043 T044 T045 T046 T047 T048 T054 T058 T061 T062 |
 | All | Full quickstart run, rehearsal | T052 T056 |
@@ -69,7 +69,7 @@ Installed on the lead's machine already: `notte` 0.0.96, `smolvm` 1.41.1, `trace
 
 | Tool | Install | Then you must |
 |---|---|---|
-| Notte | `NOTTE_INSTALL_DIR=$HOME/.local/bin sh -c "$(curl -fsSL https://notte.cc/install-cli.sh)"`; `npx -y skills add nottelabs/notte-skills --skill notte-browser -y -g`; Python SDK `notte-sdk` goes in `pyproject.toml` (T002) | `notte login` (approve the code yourself). In CI/agent env set `NOTTE_API_KEY` |
+| Notte | `NOTTE_INSTALL_DIR=$HOME/.local/bin sh -c "$(curl -fsSL https://notte.cc/install-cli.sh)"`; `npx -y skills add nottelabs/notte-skills --skill notte-browser -y -g`; Python packages `notte` (local browser) and `notte-sdk` (cloud) are in `pyproject.toml` (T002) | `notte login` (approve the code yourself). For local browser tests, run `uv run patchright install chromium`. In CI/agent env set `NOTTE_API_KEY` |
 | smol machines | `brew install smol-machines/tap/smolvm`; Python SDK package is `smolmachines` (not `smolvm` on PyPI) | Smoke test: `smolvm machine run --net --image alpine -- echo hello` |
 | TraceRoot | `npm install -g traceroot-cli`; Python SDK `traceroot` in `pyproject.toml` | `traceroot login`, then claim Pro with code `PERSONALAGENT100` by Dec 16. LangChain/LangGraph auto-instrumentation exists (docs: integrations/langchain) |
 | Photon | `npm install -g @photon-ai/cli` (3.x, Beta 2.0 API at `api.photon.codes/v1`) | Sign up at `app.beta.photon.codes`, create an API key, redeem the $100 credit, pair a phone for iMessage |
