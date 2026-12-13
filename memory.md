@@ -288,3 +288,8 @@ Gotchas: approval text shows the model's raw instruction ("click B2") instead of
 ### 2026-12-13 | rcvgonzales | T031 | CHANGED
 What: The Photon listener stores the cursor and retry replies atomically in `.photon_cursor` (or `PHOTON_CURSOR_FILE`). Failed outbound replies survive process restarts and retry without invoking the agent again; persisted reply files are private to the user.
 Files: `channels/photon.py`, `tests/unit/test_channels.py`, `.gitignore`.
+
+### 2026-12-13 | shyam-1905 | T047 T048 T067 | DONE
+What: Added the activity timeline with a 50-row initial read and Supabase Realtime inserts. Refusals show the rule and reason. The live browser uses the most recent HTTPS viewer URL, shows the current step, and hides when that request finishes. Past runs show the service, start time, result, and available HTTPS replay links.
+Files: `dashboard/components/Timeline.tsx`, `dashboard/components/LiveView.tsx`, `dashboard/components/Replays.tsx`, `dashboard/lib/format.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
+Gotchas: The live anon schema has both URL columns, but the two finished rows checked had neither URL saved. T048's agent-side URL writes are pending. The agent also needs to emit a new `viewer_url` when it opens a fresh session after approval.
