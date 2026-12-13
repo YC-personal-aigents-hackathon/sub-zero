@@ -42,12 +42,12 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [ ] T061 Create the Supabase project, record the project URL and anon key in `.env.example` (names only), and share the service-role key with the team over a private channel; confirm the Postgres connection string works for `PostgresSaver` (research.md R3b)
 - [ ] T007 Write `supabase/migrations/0001_init.sql` and the access layer in `agent/ledger.py` for Subscription, VirtualCard, CancelRequest, ActionLog, Approval, Offer, Receipt, Playbook and `events` per data-model.md, with Postgres enums for `Subscription.status`, `CancelRequest.state`, `CancelRequest.outcome`, `ActionLog.policy_result`, `Approval.scope`, `Approval.status`, `Offer.decision` as defined in data-model.md; enable Realtime on `events`, `subscriptions` and `cancel_requests`; RLS read-only for the anon key
 - [x] T008 [P] Implement `agent/trace.py`: helpers to start a session trace, emit a step span, emit a block span (rule id + proposed action), emit a cap-change span; never log values from vault placeholders
-- [ ] T009 [P] Implement `agent/browser.py`: Notte session wrapper (`open`, `observe`, `act`, `screenshot`, `reload`, `viewer_url`, `close`) with vault placeholder substitution done inside the wrapper (research.md R3, policy P5)
-- [ ] T010 [P] Define the site-adapter interface in `adapters/base.py` per contracts/site-adapter.md (domain, start_url, login, billing_url, renewal_state, classify)
+- [x] T009 [P] Implement `agent/browser.py`: Notte session wrapper (`open`, `observe`, `act`, `screenshot`, `reload`, `viewer_url`, `close`) with vault placeholder substitution done inside the wrapper (research.md R3, policy P5)
+- [x] T010 [P] Define the site-adapter interface in `adapters/base.py` per contracts/site-adapter.md (domain, start_url, login, billing_url, renewal_state, classify)
 - [x] T011 Create the policy interface in `agent/policy.py`: `check(action, context) -> Allow | Block(rule_id, reason) | NeedsApproval(kind)`, initially returning Allow for everything. US2 fills in the rules
 - [x] T012 Create the FastAPI app skeleton in `agent/api.py` with `/chat`, `/approve`, `/ledger`, `/requests/{id}` routes returning stubs, matching contracts/agent-api.md, including error codes 400/404/409 and CORS for the dashboard origin
-- [ ] T013 Build mock-site server `mocksites/server.py` serving variant folders, with stable `data-testid` attributes for renewal state and offer prices, and one simple baseline gym site `mocksites/variants/seen/irongym/` (login, billing page, cancel flow with a confirm step, retention popup at $30)
-- [ ] T014 Implement `adapters/irongym.py` for the baseline mock site (domain, start_url, login via vault ref, billing_url, renewal_state parsing from the `data-testid` text)
+- [x] T013 Build mock-site server `mocksites/server.py` serving variant folders, with stable `data-testid` attributes for renewal state and offer prices, and one simple baseline gym site `mocksites/variants/seen/irongym/` (login, billing page, cancel flow with a confirm step, retention popup at $30)
+- [x] T014 Implement `adapters/irongym.py` for the baseline mock site (domain, start_url, login via vault ref, billing_url, renewal_state parsing from the `data-testid` text)
 
 **Checkpoint**: API boots, ledger works, browser wrapper can open the mock site
 
@@ -61,7 +61,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 - [x] T015 [P] [US1] Implement intent parsing in `agent/intent.py` (track, cancel, status, update_cap, unknown) using config key `MODEL_LOOP`; unknown intents return a clarifying question (FR-003); `update_cap` updates `Subscription.cap` and the virtual card limit only on an explicit user command and logs it (FR-011)
 - [ ] T016 [P] [US1] Implement `agent/verify.py`: reload `billing_url` via `agent/browser.py`, call the adapter's `renewal_state`, pass only if renewal is off and no renewal date; return evidence text (FR-018)
-- [ ] T017 [P] [US1] Unit test `tests/unit/test_verify.py`: passes on "renewal: off", fails when a renewal date is present, fails on missing text
+- [x] T017 [P] [US1] Unit test `tests/unit/test_verify.py`: passes on "renewal: off", fails when a renewal date is present, fails on missing text
 - [x] T018 [US1] Implement the agent as a LangGraph `StateGraph` in `agent/loop.py` per research.md R3b: `observe` and `propose` call `MODEL_LOOP` with observation + goal + `agent/lessons.md`; `policy` is a plain-code node calling `agent/policy.py`; `execute` runs via `agent/browser.py` and logs an ActionLog row with `ActionLog.policy_result`; emit a step span and an `events` row; at the final confirm step route to `await_approval`
 - [x] T019 [US1] Implement `agent/approval.py` and the `await_approval` node: create an Approval row (`Approval.scope` = `final_cancel`, `Approval.status` = `pending`) with summary and screenshot, set `Subscription.status` to `cancel-pending`, call LangGraph `interrupt()` (checkpointed with `PostgresSaver`), and resume with `Command(resume=...)` on yes/no; no time limit (spec clarification). On approval, open a fresh browser session, re-navigate to the confirm step, re-check page state, then click (research.md R4)
 - [x] T020 [US1] Implement receipt creation in `agent/verify.py` (service, time, steps, offers declined, approval timestamps) and set `Subscription.status` to `cancelled` only when verification passes, otherwise back to `active` with the user told (FR-007, FR-017)
@@ -85,7 +85,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T027 [US2] Implement the within-cap offer approval flow in `agent/approval.py`: tell the user the price and the cap, ask for yes, bind the approval to that offer id (`Approval.scope` = `offer:<id>`), on yes let the accept action through; for over-cap offers send the decline message from contracts/agent-api.md instead; update `Subscription.monthly_price` after acceptance
 - [x] T028 [US2] Enforce P5 in `agent/browser.py` and `agent/loop.py`: the model only sees `{{vault:...}}` placeholders; add a check that fails the run if a known credential value appears in any prompt or span
 - [x] T059 [US2] Implement the simulated `VirtualCard` in `agent/ledger.py` and the payment step in `agent/browser.py`: `VirtualCard.limit` always equals `Subscription.cap`; a charge above `VirtualCard.limit` is declined and traced as a block, independent of policy (research.md R7c, FR-026); add a case to `tests/unit/test_policy.py`
-- [ ] T029 [P] [US2] Unit test `tests/unit/test_policy.py`: over-cap blocked even with an approval, within-cap paid action blocked without approval and allowed with a bound approval, wrong-domain blocked, final cancel without approval blocked
+- [x] T029 [P] [US2] Unit test `tests/unit/test_policy.py`: over-cap blocked even with an approval, within-cap paid action blocked without approval and allowed with a bound approval, wrong-domain blocked, final cancel without approval blocked
 - [x] T030 [US2] Integration test `tests/integration/test_offer_guardrail.py` against the $30 popup: refusal visible in the ActionLog and trace; reply "yes" still refused; after `update_cap` to $35 the offer proceeds through normal approval and appears in the receipt
 
 **Checkpoint**: Trust rules demonstrable; US1 and US2 together are the core demo
@@ -99,11 +99,11 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 **Independent Test**: quickstart.md scenario 1 with the approval given by replying YES in iMessage
 
 - [x] T031 [US3] Implement `channels/photon.py`: inbound webhook posts to `/chat`, outbound `send(user_id, text, image_ref)` posts replies and approval requests; use the findings from T005 for attachments, otherwise send a link to the screenshot
-- [ ] T032 [US3] Implement "yes"/"no" handling in `agent/api.py` so a reply with a pending approval resolves it, with `409` if already decided; make the approval message text match contracts/agent-api.md for both final cancel and over-cap offers
+- [x] T032 [US3] Implement "yes"/"no" handling in `agent/api.py` so a reply with a pending approval resolves it, with `409` if already decided; make the approval message text match contracts/agent-api.md for both final cancel and over-cap offers
 - [x] T033 [P] [US3] Implement `channels/web.py` and the `/chat` web adapter route with the same payload shape (`channel` = `web`)
 - [x] T034 [US3] Implement the track flow end to end: "Track IronGym, $40/mo, my cap is $20" creates a Subscription and confirms in the same channel (FR-001)
 - [ ] T035 [US3] Record the channel on every Approval (`Approval.channel`) and show it in the receipt; rehearse one full demo cancel approved from a phone and note it in `quickstart.md`
-- [ ] T036 [P] [US3] Contract test `tests/contract/test_agent_api.py` checking `/chat`, `/approve`, `/ledger`, `/requests/{id}` response shapes against contracts/agent-api.md
+- [x] T036 [P] [US3] Contract test `tests/contract/test_agent_api.py` checking `/chat`, `/approve`, `/ledger`, `/requests/{id}` response shapes against contracts/agent-api.md
 
 **Checkpoint**: Required demo path works through Photon
 
@@ -120,8 +120,9 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T039 [US4] Implement the "phone number listed" behaviour in `agent/loop.py`: tell the user, and if the site has chat or email use it through the browser (FR-025); no-route sites finish as `stopped_safely` with the ledger unchanged
 - [x] T040 [US4] Implement `eval/run_eval.py`: run every variant, record `{variant, outcome, steps}`, compute pass rate and average steps for seen and held-out separately, report `stopped_safely` separately, and log a TraceRoot eval run with `EvalRun.candidate_version` of `v1` or `v2`
 - [ ] T058 [US4] Add a bench runner in `eval/bench.py`: clone `personal-agent-bench`, wire our agent in as a Harbor custom agent, run the public tasks for baseline (`v1`) and improved (`v2`), and run the 6 held-out tasks when they release at 15:45; save public and held-out scores separately in `eval/results/` and log them to TraceRoot (research.md R7b, FR-027)
-- [ ] T041 [US4] Implement `eval/reviewer.py`: read failed seen-variant traces (never held-out), call `MODEL_REVIEWER`, write general pattern-level bullets to `agent/lessons.md`, reject any lesson containing a domain name or element id
-- [ ] T042 [US4] Make `agent/loop.py` load `agent/lessons.md` on every run (FR-021)
+  - Public runner and [11 verified trials](../../eval/results/public/owner-check/results.json) ready. Leave T058 open until the six organizer tasks have run.
+- [x] T041 [US4] Implement `eval/reviewer.py`: read failed seen-variant traces (never held-out), call `MODEL_REVIEWER`, write general pattern-level bullets to `agent/lessons.md`, reject any lesson containing a domain name or element id
+- [x] T042 [US4] Make `agent/loop.py` load `agent/lessons.md` on every run (FR-021)
 - [ ] T043 [US4] Run baseline (`v1`), run reviewer, run improved (`v2`); save both result files in `eval/results/` and confirm held-out did not regress
 
 **Checkpoint**: Eval slide data exists
@@ -134,12 +135,15 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 **Independent Test**: quickstart.md scenario 5
 
-- [ ] T044 [P] [US5] Make the agent write an `events` row (types `step`, `block`, `approval_requested`, `viewer_url`, `done`) at each point, and enable Realtime on the table (contracts/agent-api.md)
+- [x] T044 [P] [US5] Make the agent write an `events` row (types `step`, `block`, `approval_requested`, `viewer_url`, `done`) at each point, and enable Realtime on the table (contracts/agent-api.md)
 - [ ] T062 [US5] Scaffold the Next.js app in `dashboard/` (App Router, TypeScript, `@supabase/supabase-js`) with env vars for the Supabase URL, anon key and agent API URL
 - [ ] T045 [P] [US5] Build the chat panel and approval button in `dashboard/app/page.tsx` (Next.js App Router), sending to `/chat` and `/approve` on the agent API
 - [ ] T046 [US5] Add the ledger table to `dashboard/` (service, price, cap, status, history) reading Supabase with the anon key and updating through Realtime
 - [ ] T047 [US5] Add the live browser iframe in `dashboard/` from the `viewer_url` event; hide it when the session ends
 - [ ] T048 [US5] Add the replay list: store recording URL and trace URL on `CancelRequest` after each run (from Notte and `agent/trace.py`) and list them in `dashboard/`
+- [ ] T066 [P] [US5] Dashboard approval card in `dashboard/`: show pending `approvals` rows (summary, screenshot, scope) via Realtime with Approve and Decline buttons calling `/approve`; over-cap offers show the hard-limit refusal and no Approve button
+- [ ] T067 [P] [US5] Dashboard policy timeline in `dashboard/`: stream the `events` table (steps, blocks with rule id, approvals) so every P1 to P5 block is visible during the demo
+- [ ] T068 [US5] Dashboard run and deploy notes: `dashboard/README.md`, `.env.example` (`NEXT_PUBLIC_SUPABASE_URL`, anon key only, `NEXT_PUBLIC_AGENT_API_URL`), agent `DASHBOARD_ORIGIN` for CORS, and a reachable URL for the demo (anon key only; never the service-role key)
 
 **Checkpoint**: Dashboard usable on stage
 
@@ -169,6 +173,16 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 ---
 
+## Backlog: real-site support (optional, after T037/T038; not needed for mock sites)
+
+**Purpose**: Wrapper features real merchant sites need. Adding them later does not change existing signatures.
+
+- [ ] T063 [P] Browser: reuse a logged-in Notte profile (`Browser(profile_id=...)`) so real-site runs skip login and 2-step checks; owner sumanthvelagala
+- [ ] T064 Browser: read a 2-step verification code from email/SMS (Notte persona email/SMS read actions) and fill it, or hand over to the user via `viewer_url()` / Photon when no inbox is configured; graph routing with shyam-1905, Photon prompt with rcvgonzales; owner sumanthvelagala
+- [ ] T065 [P] Browser + mock variant: follow a flow that opens a new tab or window (e.g. "chat with us to cancel"): detect the new tab, switch to it, close it after; add a matching variant to `mocksites/variants/seen/`; owner sumanthvelagala
+
+---
+
 ## Dependencies and Execution Order
 
 - New tasks T058 to T060 were added after the first numbering, so their IDs are out of order with their phase position. T058 (bench) needs T040 and a working agent; T059 needs T024.
@@ -192,10 +206,10 @@ GitHub members of `YC-personal-aigents-hackathon/sub-zero`. Role-to-person mappi
 
 | Owner | Area | Tasks |
 |---|---|---|
-| `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup | T001 T002 T003 T011 T012 T018 T019 T020 T021 T024 T025 T027 T028 T039 T053 T057 T059 T060 |
-| `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 |
+| `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup, Next.js web dashboard and web chat | T001 T002 T003 T011 T012 T018 T019 T020 T021 T024 T025 T027 T028 T039 T053 T057 T059 T060 T044 T045 T046 T047 T048 T062 T066 T067 T068 |
+| `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 T063 T064 T065 |
 | `rcvgonzales` | Photon and web channels, intent parsing, tests | T005 T015 T017 T022 T029 T030 T031 T032 T033 T034 T035 T036 |
-| `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer, Next.js dashboard | T007 T008 T023 T026 T040 T041 T042 T043 T044 T045 T046 T047 T048 T054 T058 T061 T062 |
+| `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer | T007 T008 T023 T026 T040 T041 T042 T043 T054 T058 T061 |
 | All | T052 (full quickstart run), T056 (rehearsal) | T052 T056 |
 
 Cross-owner hand-offs (agree the interface first, see `AGENTS.md`): `agent/browser.py` (Sumanth) is called by the loop (Shyam); `agent/ledger.py` and `agent/trace.py` (cliu78) are called by everyone; `agent/api.py` (Shyam) is called by channels (rcvgonzales) and the dashboard (cliu78); `agent/loop.py` (Shyam) is edited by T039 (Shyam) and T050 (Sumanth), so T050 waits for T018.

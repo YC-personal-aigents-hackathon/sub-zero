@@ -180,11 +180,97 @@ What: Two story tests through the real API with a scripted fake page and model. 
 Files: `tests/integration/test_cancel_irongym.py`, `tests/integration/test_offer_guardrail.py`, `tasks.md`.
 Gotchas: A tracked subscription's `site_domain` comes from `MOCKSITE_URL`; the real run must open a URL with that same host or policy P4 blocks the cancel. Fake browsers in tests must not report "renewal off" after any click (an offer keeps the subscription), or the loop looks like it finished early.
 
+### 2026-12-13 | rcvgonzales | T017, T029, T032, T036 | DONE
+What: T017 and T029 were already covered by `tests/unit/test_verify.py` and `test_policy.py` (checked against the task's cases); ticked. T032: the live loop path told the user "Step limit reached..." after an over-cap offer instead of the contract text; fixed. New `agent/messages.py` holds the contract wording (over-cap decline, final-cancel approval) for every channel; `approval.py` and `/chat` use it. T036: `tests/contract/test_agent_api.py` checks `/chat`, `/approve`, `/ledger`, `/requests/{id}` shapes and the 400/404/409 codes.
+Files: `agent/messages.py`, `agent/api.py` (`over_cap_reply`, `response`), `agent/loop.py` (block rows now keep `action.amount`), `agent/approval.py` (uses `messages`), `tests/contract/test_agent_api.py`, `tests/unit/test_messages.py`, `tests/integration/test_offer_guardrail.py`.
+Interface: shyam-1905: small edits in your files (api.py, loop.py, approval.py), all covered by tests; please skim. `ActionLog.action` now carries `amount` (a string) for every logged action.
+
 ### 2026-12-13 | cliu78 | T040 | DONE
 What: Added a versioned cancellation evaluation runner. All 183 tests passed on 5c1285b plus this change. Exercised both version labels and checked discovery against the IronGym SITES definition on the mock-sites branch.
 Files: eval/run_eval.py, eval/loop_cases.py, eval/README.md, eval/results/.gitignore, tests/unit/test_run_eval.py, tests/unit/test_loop_cases.py, AGENTS.md, tasks.md, memory.md.
 Interface: python -m eval.run_eval --version v1 or --version v2. Each eval/results/<version>/<id>/ has results.json, traceroot.json and seen-failures.json. Only the last file should feed T041. Use --source team for the mock-site definitions or --source fixtures for the offline controls. Inject a real executor with evaluate(..., execute=driver) when available.
 Gotchas: The default uses the actual team graph with a scripted browser and model. Each version got 3/5 seen passes and 2/3 reserved passes, with 2 and 1 safe stops respectively. This is a consistency check. T043 improvement and T058 sponsor scores remain separate work.
+
+### 2026-12-13 | cliu78 | T041 T042 | DONE
+What: Added a seen-only, structured reviewer. Verified the existing graph reloads the file between requests with a compiled graph and temporary lessons. The full suite passed 226 tests against 16bc323 plus this change.
+Files: eval/reviewer.py, tests/unit/test_reviewer.py, tests/integration/test_lessons.py, eval/README.md, AGENTS.md, tasks.md, memory.md.
+Interface: python -m eval.reviewer reads the latest completed v1 seen-failures.json. Pass a specific seen-failures.json to choose a run. Optional --lessons PATH.md changes the destination. No changes to agent/loop.py or the deployed lessons.
+Gotchas: The CLI found zero actionable failures on the existing scripted v1 run and made no model call. The tests inject a model double. T043 still needs a model-backed evaluation and measured holdout behavior.
+
+### 2026-12-13 | rcvgonzales | T032 | CHANGED
+What: The over-cap contract reply now also works when the price comes only from the page (`price_text`, `amount` is None). New `policy.effective_price(action)` returns the larger of the page price and the model amount (same rule `check` uses for P1); `loop.log_decision` stores it as `action.amount` on every logged row.
+Files: `agent/policy.py` (additive), `agent/loop.py`, `tests/unit/test_policy.py`, `tests/integration/test_offer_guardrail.py`.
+
+### 2026-12-13 | shyam-1905 | PR #15 review follow-up | DONE
+What: Reviewed the normalized price logging fix and restricted the over-cap offer message to P1 blocks specifically caused by exceeding the cap on offer-like actions. Generic payment blocks and invalid-price blocks no longer get mislabeled as monthly offers.
+Files: `agent/api.py`, `AGENTS.md`, `tests/contract/test_agent_api.py`, `memory.md`.
+Interface: `agent/policy.effective_price(action) -> Decimal | None` is now listed for loop/API callers.
+### 2026-12-13 | shyam-1905 | Supabase checkpointer | DONE
+What: `SUPABASE_DB_URL` works through the Session pooler (`aws-0-us-east-2.pooler.supabase.com:5432`, user `postgres.<ref>`); the direct `db.<ref>` host is IPv6-only and fails on most wifi. Ran `PostgresSaver.setup()` (creates `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` in `public`) and enabled RLS on them. Added `supabase/migrations/0002_checkpoint_rls.sql`.
+Needs: teammates get the DB URL privately. URL-encode special characters in the password.
+
+### 2026-12-13 13:05 | sumanthvelagala | T009 T010 | CHANGED
+What: Interface stubs for the Notte browser wrapper and the site-adapter base. Types are real (Element, Observation, Action, ActResult, RenewalState); Browser methods raise NotImplementedError until T009 lands.
+Files: `agent/browser.py`, `adapters/base.py`, `agent/__init__.py`, `adapters/__init__.py`.
+Interface: `Browser(backend="local"|"cloud")` with `open(url)->Observation`, `observe()`, `act(Action)->ActResult` (never raises for page problems; does NOT call policy), `screenshot()`, `reload()`, `read_testid(testid)`, `viewer_url()`, `recording_url()`, `session_id`, `close()`. `Action(type, target=element id, value, reason)`; types: click, fill, select, check, press, scroll_down, scroll_up, goto, back, wait. Secrets only as `{{vault:<field>}}` in `Action.value`. Adapters: `SiteAdapter` with `name, domain, start_url, billing_url, has_online_route, login(), renewal_state(browser)->RenewalState, offer_price(browser), classify(element)`; `adapters.base.register/get`.
+Gotchas: Notte element ids (B3, I1) are renumbered after every page load: always observe() after act() and never store ids in playbooks (store labels). Mock sites will use data-testid `renewal-state`, `renewal-date`, `offer-price`. Notte cloud sessions also time out after 3 min idle; open() raises the limits.
+
+### 2026-12-13 13:25 | sumanthvelagala | T009 T010 | CHANGED
+What: Interface fixes after the LangGraph decision. `Observation` gains `testids: dict` (every data-testid on the page -> text, read by code). Adapter `renewal_state(obs)` and `offer_price(obs)` are now pure functions on an Observation (matches contract `renewal_state(page_text)` in spirit; unit-testable without a browser). Added `to_dict`/`from_dict` and `CHECKPOINT_TYPES`.
+Files: `agent/browser.py`, `adapters/base.py`.
+Interface: register our types with the checkpointer: `JsonPlusSerializer(allowed_msgpack_modules=agent.browser.CHECKPOINT_TYPES)` (unregistered types round-trip today but LangGraph warns they will be blocked). T017 (verify unit test) can build `Observation(url, title, text, testids={"renewal-state": "renewal: off"})` directly.
+Gotchas: never put a `Browser` in LangGraph state (live session, not serialisable, expires during the approval wait). Browser calls block: from async FastAPI use `asyncio.to_thread`.
+
+### 2026-12-13 13:35 | sumanthvelagala | T009 | CHANGED
+What: Captcha handling in the browser interface. `Observation.captcha_present: bool`; `Browser(solve_captchas=False)` by default (Notte cloud solves them by default; we turn it off for the trust rule).
+Files: `agent/browser.py`.
+Interface: when `captcha_present` is True the graph should not try to click through: send the user `browser.viewer_url()` to solve it themselves, or end as `stopped_safely`.
+
+### 2026-12-13 13:45 | sumanthvelagala | T063 T064 T065, repo hygiene | DECISION
+What: Added a backlog of real-site browser features (saved login profile, 2-step code reading or hand-over, new-tab flows), all optional and after the variants. Untracked accidentally committed `__pycache__` files and added a minimal `.gitignore` (`__pycache__/`, `*.pyc`, `.env`, `.venv/`).
+Files: `specs/001-cancel-subscription-agent/tasks.md`, `AGENTS.md` (ownership row), `.gitignore`.
+Gotchas: `.gitignore` belongs to T002 (shyam-1905): extend it there rather than replacing it.
+
+### 2026-12-13 14:30 | sumanthvelagala | T009 | DONE
+What: `agent/browser.py` implemented on Notte, local (free, evals) and cloud (live viewer, MP4 replay) backends. observe() returns page text + an element list with our own ids (B button, L link, I input, S select, C checkbox), dropdown options, link hrefs, `modal_open`, `captcha_present`, and every `data-testid`. act() takes a structured `Action` and works through each element's CSS selector, so Notte's id renumbering and below-the-fold elements (it scrolls and merges) don't matter. Vault placeholders `{{vault:<field>}}` are substituted inside act() from `Browser(secrets=...)` or env `VAULT_<FIELD>`, and every secret is scrubbed from what observe()/act() return (P5). Bad actions return `ActResult(ok=False, error=...)` instead of raising or hanging.
+Files: `agent/browser.py`, `tests/integration/test_browser_local.py`, `tests/fixtures/*.html`, `tests/integration/__init__.py`.
+Interface: additions to the stub: `Browser(secrets=...)`, `elapsed_s` (session seconds, for a Notte cost span in trace.py), `recording_url(wait_s=0)` (MP4 is ready a few seconds after close()).
+Tests: `pytest tests/integration/test_browser_local.py` (11 tests, local browser, no keys, ~35 s). Also checked by hand: Notte cloud on example.com and the-internet.herokuapp.com (login through vault placeholders, pop-up ad, dropdown, checkboxes), and the old grocery mock store.
+Gotchas: Suggest the loop attaches `browser.screenshot()` (JPEG) to the model call only when uncertain (action failed, page unchanged, unlabelled elements, visual tricks); text otherwise. Pop-up/captcha flags are generic heuristics: treat as hints for the model, not decisions. rcvgonzales: these tests live in `tests/integration/` and only cover agent/browser.py.
+
+### 2026-12-13 15:00 | sumanthvelagala | T013 | DONE
+What: Mock-site server with the baseline IronGym site. Flow: login -> account -> billing (renewal on, $40/mo, renews 2027-01-13) -> manage membership -> Cancel -> retention pop-up ($30/mo, role=dialog) -> "call us" wall with a small "cancel via online chat" link -> reason form -> final confirm ("Keep my membership" / "Yes, cancel my membership") -> billing shows renewal off, no renewal date. One account per (site, run); start with `?run=<id>`, a fresh browser on the same run id continues the same account.
+Files: `mocksites/server.py`, `mocksites/variants.py`, `tests/integration/test_mocksite_irongym.py`, `tests/integration/test_irongym_browser.py`.
+Interface: run `python -m mocksites.server` (port 8001, `MOCKSITE_PORT`). Sites live at `/<slug>/...` (`/irongym/`). data-testid: `renewal-state`, `renewal-date` (only while on), `access-until`, `plan-price`, `offer-price`, `offer-accept`, `offer-decline`, `confirm-cancel`. Truth API (header `X-Mock-Token` when `MOCK_ADMIN_TOKEN` is set): `GET /api/state?site=&run=` (real status + event log), `POST /api/reset[?site=&run=]`, `GET /api/sites`. Login: `MOCK_USER_EMAIL` / `MOCK_USER_PASSWORD` (defaults in server.py), typed by the agent only as `{{vault:email}}` / `{{vault:password}}` (put them in `.env` as `VAULT_EMAIL` / `VAULT_PASSWORD`). New variants (T037/T038) = add a `Site` in `mocksites/variants.py`.
+Tests: `pytest tests/integration/test_mocksite_irongym.py tests/integration/test_irongym_browser.py` (HTTP flow + full cancel in a real browser through agent/browser.py, ~10 s).
+Needs: shyam-1905, please add `python-multipart` (FastAPI form parsing) and `uvicorn` to `pyproject.toml`; the server needs them.
+
+### 2026-12-13 15:40 | sumanthvelagala | T009 T014, interface fit to merged loop | CHANGED
+What: `agent/browser.py` now matches the merged loop: `observe() -> str` (URL, flags, data-testid MARKERS, ELEMENTS `[B3] button: label | testid | selected/filled/checked`, PAGE TEXT; deterministic, so the before/after-approval comparison works), `act(instruction) -> "ok" | "failed: why"`, `current_url()` (P4). Instructions: `click B3`, `fill I1 {{vault:email}}`, `select S1 Too expensive`, `check C1`, `press Enter`, `goto <url>`; model sentences work too (leading verb + first element id + quoted/vault value, or an exact quoted label). Vague text is refused. Structured API kept as `observe_page()` / `act_action()`. `payment_step()` from main kept. `adapters/irongym.py` + generic `SiteAdapter` glue: `loop_parts(run_id)` gives browser_factory (logged in via vault placeholders), `resolve` (policy.Action from page facts only: real label, href, testid, offer-price marker), `restore`, start/billing URLs, `renewal_is_off`; `renewal_facts` for `verify.verify_cancellation(renewal_state=...)`. Mock site now moves `?run=` into a cookie and redirects to the clean URL.
+Files: `agent/browser.py`, `adapters/base.py`, `adapters/irongym.py`, `mocksites/server.py`, `tests/unit/test_browser_text.py`, `tests/integration/test_loop_irongym.py`.
+Tests: full suite 187 passed. `tests/integration/test_loop_irongym.py` runs shyam-1905's real graph + our browser on IronGym (scripted model): pass with approval + fresh session + code verification; $30 offer vs $20 cap blocked by P1 and never clicked. Manual run with real `gpt-5.4-mini` through `loop.openai_model`: pass in 14 steps, 23 s, site truth cancelled/renewal off/offer not accepted.
+Needs (shyam-1905): (1) `policy.classify_action` marks the FIRST "Cancel membership" button as confirm_cancel (P3 approval asked too early) and does not match "Yes, cancel my membership" (the real final click then passes on the earlier approval). Our resolve tags the final button via `data-testid=confirm-cancel`, but the early match needs a fix in policy.py. (2) `openai_model` system prompt should state the format (`{"instruction": "click B3"}`, one action, ids from ELEMENTS) and the loop should pass the last `act()` result back; the model wasted ~5 steps on vague instructions. (3) `CredentialGuard` does not include `VAULT_*` values. (4) Add `python-multipart`, `uvicorn` to pyproject and `VAULT_EMAIL`, `VAULT_PASSWORD`, `BROWSER_BACKEND` to `.env.example`. T016: `agent/verify.py` was implemented by shyam-1905 on main; our adapter plugs into it via `renewal_facts`.
+
+### 2026-12-13 15:55 | sumanthvelagala | T006 | CHANGED
+What: Judges test through a link, so the mock sites go on Render (always-on public URL), not a laptop tunnel. Vercel ruled out: serverless loses the in-memory accounts between requests. Added `render.yaml` (Blueprint: free web service, `uvicorn mocksites.server:app --port $PORT`, health check `/health`, generated `MOCK_ADMIN_TOKEN`) and `mocksites/requirements.txt` (fastapi, uvicorn, python-multipart only). Simulated Render's start in a clean venv: site, login and token-protected API work.
+Files: `render.yaml`, `mocksites/requirements.txt`, `mocksites/README.md`.
+Needs: T006 is ticked once the Render URL is live. Agent side then sets `MOCKSITE_URL=https://<service>.onrender.com`. Free plan sleeps after 15 min idle: keep it awake with an uptime pinger on `/health`. Team: if judges test via a link, the agent API and dashboard need hosting too (shyam-1905, cliu78).
+
+### 2026-12-13 14:00 | codex | PR16 review | FIXED
+What: P3 now applies only to an explicit final cancel label/route, and a failed browser action returns to observe/propose with the result in the next model prompt. CredentialGuard covers all `VAULT_*` values. Added `notte` for the local browser backend and `python-multipart` for FastAPI forms; documented Chromium setup. The mock admin token is accepted only in a header to keep it out of request URLs/access logs. `uvicorn` was already in `pyproject.toml`.
+Files: `agent/policy.py`, `agent/loop.py`, `agent/config.py`, `mocksites/server.py`, `pyproject.toml`, `uv.lock`, `.env.example`, `AGENTS.md`, tests.
+Tests: `PLAYWRIGHT_BROWSERS_PATH=/tmp/subzero-pw-cache uv run pytest -q` (237 passed); `uv sync --frozen --dry-run` clean. Browser tests used the cached Chromium 1208 build because downloading the matching build stalled.
+
+### 2026-12-13 | shyam-1905 | Task reassignment | DECISION
+What: Dashboard and web chat moved from `cliu78` to `shyam-1905`: T045 T046 T047 T048 T062 (and T044, ticked: the loop and API already write all five event types, and Realtime is enabled in `0001_init.sql`). Added T066 (approval card with Realtime), T067 (policy timeline from `events`), T068 (dashboard run/deploy notes, anon key only). `cliu78` keeps Supabase, ledger, tracing, eval and the bench runner (T058). T033 (web adapter route) stays done under `rcvgonzales`.
+Files: `specs/001-cancel-subscription-agent/tasks.md`, `AGENTS.md`.
+Gotchas: `cliu78` should not start T062; the scaffold is mine.
+
+### 2026-12-13 | cliu78 | T058 | PUBLIC DONE, RELEASE PENDING
+What: Verified the online and offline bootstrap of the specialist from TraceRoot PR #5. Ran 11 fresh Docker trials with Harbor 0.27.0. The owner question improved trusted completion from 0/5 to 5/5 on one repeated public case. Both completed 5/5. Direct-control trusted completion was 1/1. All 212 tests passed against 16bc323 plus this change.
+Files: eval/bench.py, eval/bench_results.py, eval/results/public/owner-check/, tests/unit/test_bench_*.py, eval/README.md, AGENTS.md, tasks.md, .gitignore.
+Interface: python -m eval.bench --commands prepares and verifies the checkout. Use --run after building the image. The --import-jobs option scores recorded outcomes without rerunning actions. The checked-in exports contain aggregate counts, per-attempt scores and local TraceRoot SDK records.
+Gotchas: The comparison is between our deterministic agents on existing public tasks. The six organizer cases require their release SHA, task IDs and a suitable model-free Harbor adapter. No official held-out results or hosted exports yet.
 
 ### 2026-12-13 | rcvgonzales | tests guide | DONE
 What: `tests/README.md` explains how to run any single test and what each test file proves, plus a section for cliu78 on reusing the two headline stories as eval scenarios and checking trace spans. These are code tests with fakes, not training data; lessons stay general and held-out stays untouched.

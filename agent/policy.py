@@ -52,6 +52,20 @@ def _money(value) -> Decimal:
     return amount
 
 
+def effective_price(action) -> Decimal | None:
+    """The price policy compares to the cap, for logs and user messages: the larger of the page price
+    (price_text, authoritative) and the model's amount, or None if neither is usable. Mirrors check()."""
+    values = []
+    try:
+        if action.price_text is not None:
+            values.append(parse_price(action.price_text))
+        if action.amount is not None:
+            values.append(_money(action.amount))
+    except ValueError:
+        return None
+    return max(values) if values else None
+
+
 def parse_price(text: str) -> Decimal:
     """Parse a single price from a DOM data-testid value; ambiguity fails closed."""
     match = re.fullmatch(r"\s*\$?\s*(\d+(?:\.\d{1,2})?)\s*(?:/\s*(?:mo|month))?\s*", text, re.I)
@@ -67,7 +81,8 @@ def classify_action(element_text: str = "", target_url: str = "", *,
     text = element_text.lower()
     path = unquote(urlsplit(target_url).path).lower().replace("-", " ").replace("_", " ")
     facts = f"{text} {path}"
-    if re.search(r"\b(confirm|complete|finalize)\s+(?:my\s+)?cancel(?:lation)?\b|\bcancel\s+(?:now|subscription|membership)\b", facts):
+    if re.search(r"\b(confirm|complete|finalize)\s+(?:my\s+)?cancel(?:lation)?\b|"
+                 r"\byes,\s*cancel\s+(?:my\s+)?(?:subscription|membership)\b|\bcancel\s+now\b", facts):
         kind = "confirm_cancel"
     elif re.search(r"\b(pay|purchase|buy|checkout)\b", facts):
         kind = "pay"

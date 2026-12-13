@@ -1,0 +1,4 @@
+# Only what the mock-site server needs (Render installs this, not the full pyproject).
+fastapi==0.168.0
+uvicorn==0.56.0
+python-multipart==0.0.34
