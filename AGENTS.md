@@ -96,7 +96,7 @@ Filled in as the code lands (owner of each module adds their command here):
 - Mock sites: `python -m mocksites.server` (sumanthvelagala)
 - Agent API: `uvicorn agent.api:app` (shyam-1905)
 - Tests: `pytest` (rcvgonzales)
-- Eval: `python -m eval.run_eval --version v1` (cliu78)
+- Eval: `python -m eval.run_eval --version v1` or `--version v2` (cliu78). See [eval/README.md](eval/README.md). Each run saves split metrics, a local TraceRoot artifact and a separate `seen-failures.json` for T041. The built-in driver runs scripted interactions through the team graph. Use `--source team` to require the site registry or manifests.
 - Trace checks run offline with `PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run pytest -q tests/unit/test_trace.py`. Pass a request UUID, an action kind and numeric caps. The TraceRoot exporter omits raw model payloads, free text and arbitrary metadata. Run evaluation in a separate process if its text artifacts are needed.
 - Scenarios to prove it works: `specs/001-cancel-subscription-agent/quickstart.md`
 
