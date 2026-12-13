@@ -85,3 +85,9 @@ def test_runs_are_separate_and_resettable(client):
 def test_unknown_site_and_index(client):
     assert client.get("/nosuchgym/").status_code == 404
     assert "IronGym" in client.get("/").text
+
+
+def test_admin_token_is_accepted_only_in_header(client, monkeypatch):
+    monkeypatch.setattr(server, "ADMIN_TOKEN", "mock-admin-secret")
+    assert client.get("/api/sites", params={"token": "mock-admin-secret"}).status_code == 403
+    assert client.get("/api/sites", headers={"X-Mock-Token": "mock-admin-secret"}).status_code == 200

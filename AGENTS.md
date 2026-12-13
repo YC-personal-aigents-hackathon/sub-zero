@@ -69,7 +69,7 @@ Installed on the lead's machine already: `notte` 0.0.96, `smolvm` 1.41.1, `trace
 
 | Tool | Install | Then you must |
 |---|---|---|
-| Notte | `NOTTE_INSTALL_DIR=$HOME/.local/bin sh -c "$(curl -fsSL https://notte.cc/install-cli.sh)"`; `npx -y skills add nottelabs/notte-skills --skill notte-browser -y -g`; Python SDK `notte-sdk` goes in `pyproject.toml` (T002) | `notte login` (approve the code yourself). In CI/agent env set `NOTTE_API_KEY` |
+| Notte | `NOTTE_INSTALL_DIR=$HOME/.local/bin sh -c "$(curl -fsSL https://notte.cc/install-cli.sh)"`; `npx -y skills add nottelabs/notte-skills --skill notte-browser -y -g`; Python packages `notte` (local browser) and `notte-sdk` (cloud) are in `pyproject.toml` (T002) | `notte login` (approve the code yourself). For local browser tests, run `uv run patchright install chromium`. In CI/agent env set `NOTTE_API_KEY` |
 | smol machines | `brew install smol-machines/tap/smolvm`; Python SDK package is `smolmachines` (not `smolvm` on PyPI) | Smoke test: `smolvm machine run --net --image alpine -- echo hello` |
 | TraceRoot | `npm install -g traceroot-cli`; Python SDK `traceroot` in `pyproject.toml` | `traceroot login`, then claim Pro with code `PERSONALAGENT100` by Dec 16. LangChain/LangGraph auto-instrumentation exists (docs: integrations/langchain) |
 | Photon | `npm install -g @photon-ai/cli` (3.x, Beta 2.0 API at `api.photon.codes/v1`) | Sign up at `app.beta.photon.codes`, create an API key, redeem the $100 credit, pair a phone for iMessage |

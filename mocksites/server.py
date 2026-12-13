@@ -26,7 +26,7 @@ kept in a cookie, so a fresh browser session that opens the same ?run=<id> URL c
 same account (needed after a long approval wait). Login: MOCK_USER_EMAIL / MOCK_USER_PASSWORD
 (defaults below), which the agent only ever types as {{vault:email}} / {{vault:password}}.
 
-Truth API for evals and tests (needs header X-Mock-Token or ?token= when MOCK_ADMIN_TOKEN is set):
+Truth API for evals and tests (needs header X-Mock-Token when MOCK_ADMIN_TOKEN is set):
   GET  /api/state?site=irongym&run=demo   real account state + event log
   POST /api/reset[?site=..&run=..]        forget accounts (all, or one)
   GET  /api/sites                         list of sites
@@ -441,7 +441,8 @@ async def run_param_to_cookie(request: Request, call_next):
 @app.middleware("http")
 async def require_token(request: Request, call_next):
     if ADMIN_TOKEN and request.url.path.startswith("/api/"):
-        given = request.headers.get("x-mock-token") or request.query_params.get("token")
+        # Keep this bearer credential out of request URLs and access logs.
+        given = request.headers.get("x-mock-token")
         if given != ADMIN_TOKEN:
             return JSONResponse({"error": "forbidden"}, status_code=403)
     return await call_next(request)
