@@ -306,8 +306,9 @@ def create_app(service=None):
         return app.state.service.approve(body.approval_id, body.decision, body.channel)
 
     @app.get("/ledger")
-    def get_ledger():
-        return app.state.service.subscriptions()
+    def get_ledger(user_id: str | None = None):
+        # Optional filter: the dashboard passes its per-browser user id; no parameter = every row.
+        return app.state.service.subscriptions(user_id or None)
 
     @app.get("/requests/{request_id}")
     def get_request(request_id: str):

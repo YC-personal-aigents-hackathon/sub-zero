@@ -131,6 +131,16 @@ def test_track_then_status_through_chat(tmp_path):
     assert len(store.tables["subscriptions"]) == n
 
 
+def test_ledger_filters_by_user_id_for_the_dashboard(tmp_path):
+    """Each dashboard browser has its own user id: /ledger?user_id= returns only that user's rows."""
+    client, store, h = client_for(tmp_path)
+    real_insert = store.insert
+    store.insert = lambda table, row: real_insert(table, {"id": f"id{len(store.tables.get(table, []))}", **row})
+    chat(client, "Track NetBox, $15/mo, my cap is $15", user="web-judge-a")
+    assert [s["service"] for s in client.get("/ledger", params={"user_id": "web-judge-a"}).json()] == ["NetBox"]
+    assert [s["service"] for s in client.get("/ledger", params={"user_id": "web-judge-b"}).json()] == []
+    assert {s["service"] for s in client.get("/ledger").json()} == {"IronGym", "NetBox"}   # no filter: unchanged
+
 def test_status_for_user_without_subscriptions_is_plain_language(tmp_path):
     client, store, _ = client_for(tmp_path)
     reply = chat(client, "What's my status?", user="newuser").json()["reply"]

@@ -409,6 +409,11 @@ Needs: shyam-1905 to review the loop change and decide whether api/runtime shoul
 What: Lowered the default loop action limit from 40 to 16 so a non-converging run ends safely before the three-minute demo target. Hitting the limit keeps the outcome `fail` with renewal unverified; it never reports a pass. Per-run overrides are unchanged. The cause of model wandering remains open in issue #51.
 Files: `agent/loop.py`.
 
+### 2026-12-13 15:30 | sumanthvelagala | dashboard per-visitor user (for shyam-1905) | CHANGED
+What: Every dashboard visitor used `user_id = "demo-user"`, so judges shared one ledger, and the approval card listed every pending approval (one judge could approve another's cancel). Now `dashboard/lib/api.ts` `userId()` gives each browser its own `web-<uuid>` (localStorage; `NEXT_PUBLIC_DEMO_USER` still pins one id), the approval card shows only approvals whose subscription `user_ref` is this browser's id, and `/ledger?user_id=` filters by user (no parameter = all rows, unchanged).
+Files: `dashboard/lib/api.ts`, `dashboard/components/ApprovalCard.tsx`, `agent/api.py` (`/ledger` optional filter), `tests/contract/test_api.py`.
+Gotchas: Live view, timeline and replays still read global `events` / `cancel_requests` (view-only). Not an auth fix (#47): the id is client-chosen.
+
 ### 2026-12-13 | shyam-1905 | #54 | DONE
 What: Recognized the dashboard's “What is my status?” shortcut and return a readable summary of the requesting user's tracked subscriptions, with service-specific filtering and a helpful empty state. The chat reply excludes ledger IDs and action history.
 Files: `agent/intent.py`, `agent/api.py`, `tests/unit/test_intent.py`, `tests/contract/test_api.py`.
