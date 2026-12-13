@@ -33,9 +33,10 @@ Use web chat to cancel a subscription, review any action that needs approval, an
 | `NEXT_PUBLIC_SUPABASE_URL` | URL of the Supabase project used by the agent |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key for that project |
 | `NEXT_PUBLIC_AGENT_API_URL` | `http://localhost:8010` for local use |
-| `NEXT_PUBLIC_DEMO_USER` | Optional demo user ID. Defaults to `demo-user`. |
+| `NEXT_PUBLIC_DEMO_USER` | Optional fixed demo user ID. If unset, each browser creates a `web-<uuid>` and keeps it in localStorage across reloads. |
 
 The dashboard uses the anon key only. Keep the service-role key and all other secrets in the agent's environment.
+The browser ID separates dashboard state for the demo; it is client-controlled and is not an authentication boundary. Setting `NEXT_PUBLIC_DEMO_USER` makes visitors share that ID.
 
 ## Live updates
 
