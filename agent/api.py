@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field
 
-from agent import config, intent, ledger, loop, messages, trace, track
+from agent import config, intent, ledger, loop, messages, policy, trace, track
 
 
 def now():
@@ -107,7 +107,7 @@ class Service:
                 scope = f"offer:{offer_id}"
             if not self.pending(rid):
                 self.store.insert("approvals", {"id": str(uuid4()), "request_id": rid, "scope": scope,
-                    "summary": messages.final_cancel_message(subscription["service"], summary), "status": "pending", "channel": request["channel"]})
+                    "summary": self.approval_text(subscription, action), "status": "pending", "channel": request["channel"]})
             self.store.update("subscriptions", {"status": "cancel-pending"}, id=subscription["id"])
 
         def approved_rows(rid):
@@ -120,6 +120,16 @@ class Service:
         graph = loop.build(self.checkpointer, dependencies=deps)
         self.graphs[request_id] = graph
         return graph
+
+    @staticmethod
+    def approval_text(subscription, action):
+        """Plain-language approval request. Never echoes the model's browser instruction."""
+        if action.kind == "confirm_cancel":
+            return messages.final_cancel_message(subscription["service"])
+        price = policy.effective_price(action)
+        if price is None:
+            return f"{subscription['service']} is asking for a payment or plan change. Accept? Reply YES."
+        return messages.offer_approval_message(subscription["service"], price, subscription["cap"])
 
     def over_cap_reply(self, request_id):
         """Contract text for an offer refused by the hard cap (P1), or None."""
@@ -159,8 +169,9 @@ class Service:
             changed = self.store.update("approvals", {"status": decision, "channel": channel, "decided_at": now()}, id=approval_id, status="pending")
             if not changed:
                 raise HTTPException(409, "Approval already decided")
-            result = graph.invoke(Command(resume=decision == "approved"), cfg)
-            return self.response(request["id"], result)
+            with trace.resume_request(request["id"], snapshot.values.get("traceparent")):
+                result = graph.invoke(Command(resume=decision == "approved"), cfg)
+                return self.response(request["id"], result)
 
     def chat(self, body):
         with self.lock:
@@ -200,10 +211,16 @@ class Service:
                         return self.response(active[0]["id"], {})
                     request = {"id": str(uuid4()), "subscription_id": s["id"], "channel": body.channel, "state": "running"}
                     graph = self.graph(request, s)
-                    self.store.insert("cancel_requests", request)
-                    result = graph.invoke({"request_id": request["id"], "goal": f"Cancel {s['service']} and verify renewal off", "context": {"cap": s["cap"], "site_domain": s["site_domain"]}},
-                                          {"configurable": {"thread_id": request["id"]}, "recursion_limit": 300})
-                    return self.response(request["id"], result)
+                    with trace.request(request["id"]) as trace_id:
+                        request["trace_url"] = trace.trace_url(trace_id)
+                        self.store.insert("cancel_requests", request)
+                        result = graph.invoke(
+                            {"request_id": request["id"], "traceparent": trace.traceparent(),
+                             "goal": f"Cancel {s['service']} and verify renewal off",
+                             "context": {"cap": s["cap"], "site_domain": s["site_domain"]}},
+                            {"configurable": {"thread_id": request["id"]}, "recursion_limit": 300},
+                        )
+                        return self.response(request["id"], result)
             return {"reply": reply, "request_id": None, "pending_approval": None}
 
 
@@ -231,7 +248,7 @@ def create_app(service=None):
     app = FastAPI(title="subzero-agent", lifespan=lifespan)
     app.state.service = service if service is not None else Service()
     app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("DASHBOARD_ORIGIN", "http://localhost:3000")],
-                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+                       allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"])
 
     @app.exception_handler(RequestValidationError)
     async def bad_input(request, exc):

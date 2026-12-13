@@ -67,7 +67,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T020 [US1] Implement receipt creation in `agent/verify.py` (service, time, steps, offers declined, approval timestamps) and set `Subscription.status` to `cancelled` only when verification passes, otherwise back to `active` with the user told (FR-007, FR-017)
 - [x] T021 [US1] Wire `/chat`, `/approve` and `/requests/{id}` in `agent/api.py` to intent, loop, approval and verify; set `CancelRequest.state` and `CancelRequest.outcome` (`pass`/`fail`/`stopped_safely`) correctly, including the no-online-route case (FR-025)
 - [x] T022 [US1] Integration test `tests/integration/test_cancel_irongym.py` using a scripted fake model: cancel runs to approval, approve, renewal verified, receipt returned, ledger `cancelled`
-- [ ] T023 [US1] Add trace spans around the full request (one root span per CancelRequest) so `trace_url` can be stored on the request
+- [x] T023 [US1] Add trace spans around the full request (one root span per CancelRequest) so `trace_url` can be stored on the request
 
 **Checkpoint**: Cancel works end to end with the approval button; this is the MVP
 
@@ -141,7 +141,8 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T046 [US5] Add the ledger table to `dashboard/` (service, price, cap, status, history) reading Supabase with the anon key and updating through Realtime
 - [x] T047 [US5] Add the live browser iframe in `dashboard/` from the `viewer_url` event; hide it when the session ends
 - [x] T048 [US5] List finished runs in the dashboard with recording and trace links when available
-  - [ ] Store recording and trace URLs on `CancelRequest` after each run using Notte and `agent/trace.py`
+  - [x] Store the TraceRoot link on `CancelRequest` when hosted tracing and the project ID are configured (T023)
+  - [ ] Store the Notte recording URL on `CancelRequest` after each run
 - [ ] T066 [P] [US5] Dashboard approval card in `dashboard/`: show pending `approvals` rows (summary, screenshot, scope) via Realtime with Approve and Decline buttons calling `/approve`; over-cap offers show the hard-limit refusal and no Approve button
 - [x] T067 [P] [US5] Dashboard policy timeline in `dashboard/`: stream the `events` table (steps, blocks with rule id, approvals) so every P1 to P5 block is visible during the demo
 - [ ] T068 [US5] Dashboard run and deploy notes: `dashboard/README.md`, `.env.example` (`NEXT_PUBLIC_SUPABASE_URL`, anon key only, `NEXT_PUBLIC_AGENT_API_URL`), agent `DASHBOARD_ORIGIN` for CORS, and a reachable URL for the demo (anon key only; never the service-role key)
