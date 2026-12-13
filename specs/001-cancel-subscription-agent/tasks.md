@@ -29,7 +29,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T003 [P] Create `agent/config.py` loading env values (models, keys, DB path, mock-site base URL) in one place
 - [ ] T004 Spike: in `infra/smol/spike.py`, boot a smol machine with explicit `network.mode` allowlist and `resources`, open one Notte session against mock site 1 over CDP, emit one TraceRoot span. Record what worked and the real SDK calls in a short note at the top of `research.md` R1
 - [x] T005 [P] Spike: in `channels/photon_spike.py`, get a hello round trip (message in, reply out) through Photon against a stub agent; note whether image attachments and the inbound webhook shape are supported (research.md R2)
-- [ ] T006 Make the mock-site server reachable from Notte's cloud browser (public URL or tunnel) and document the command in `mocksites/README.md`
+- [x] T006 Make the mock-site server reachable from Notte's cloud browser (public URL or tunnel) and document the command in `mocksites/README.md`
 
 ---
 
