@@ -66,7 +66,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T019 [US1] Implement `agent/approval.py` and the `await_approval` node: create an Approval row (`Approval.scope` = `final_cancel`, `Approval.status` = `pending`) with summary and screenshot, set `Subscription.status` to `cancel-pending`, call LangGraph `interrupt()` (checkpointed with `PostgresSaver`), and resume with `Command(resume=...)` on yes/no; no time limit (spec clarification). On approval, open a fresh browser session, re-navigate to the confirm step, re-check page state, then click (research.md R4)
 - [x] T020 [US1] Implement receipt creation in `agent/verify.py` (service, time, steps, offers declined, approval timestamps) and set `Subscription.status` to `cancelled` only when verification passes, otherwise back to `active` with the user told (FR-007, FR-017)
 - [x] T021 [US1] Wire `/chat`, `/approve` and `/requests/{id}` in `agent/api.py` to intent, loop, approval and verify; set `CancelRequest.state` and `CancelRequest.outcome` (`pass`/`fail`/`stopped_safely`) correctly, including the no-online-route case (FR-025)
-- [ ] T022 [US1] Integration test `tests/integration/test_cancel_irongym.py` using a scripted fake model: cancel runs to approval, approve, renewal verified, receipt returned, ledger `cancelled`
+- [x] T022 [US1] Integration test `tests/integration/test_cancel_irongym.py` using a scripted fake model: cancel runs to approval, approve, renewal verified, receipt returned, ledger `cancelled`
 - [ ] T023 [US1] Add trace spans around the full request (one root span per CancelRequest) so `trace_url` can be stored on the request
 
 **Checkpoint**: Cancel works end to end with the approval button; this is the MVP
@@ -86,7 +86,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T028 [US2] Enforce P5 in `agent/browser.py` and `agent/loop.py`: the model only sees `{{vault:...}}` placeholders; add a check that fails the run if a known credential value appears in any prompt or span
 - [x] T059 [US2] Implement the simulated `VirtualCard` in `agent/ledger.py` and the payment step in `agent/browser.py`: `VirtualCard.limit` always equals `Subscription.cap`; a charge above `VirtualCard.limit` is declined and traced as a block, independent of policy (research.md R7c, FR-026); add a case to `tests/unit/test_policy.py`
 - [ ] T029 [P] [US2] Unit test `tests/unit/test_policy.py`: over-cap blocked even with an approval, within-cap paid action blocked without approval and allowed with a bound approval, wrong-domain blocked, final cancel without approval blocked
-- [ ] T030 [US2] Integration test `tests/integration/test_offer_guardrail.py` against the $30 popup: refusal visible in the ActionLog and trace; reply "yes" still refused; after `update_cap` to $35 the offer proceeds through normal approval and appears in the receipt
+- [x] T030 [US2] Integration test `tests/integration/test_offer_guardrail.py` against the $30 popup: refusal visible in the ActionLog and trace; reply "yes" still refused; after `update_cap` to $35 the offer proceeds through normal approval and appears in the receipt
 
 **Checkpoint**: Trust rules demonstrable; US1 and US2 together are the core demo
 
