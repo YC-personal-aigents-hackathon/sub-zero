@@ -13,8 +13,9 @@ from agent import loop, policy
 
 
 class Browser:
-    def __init__(self, page="confirm", after="renewal off"):
+    def __init__(self, page="confirm", after="renewal off", act_result="ok"):
         self.page, self.after = page, after
+        self.act_result = act_result
         self.actions = []
         self.closed = False
 
@@ -26,6 +27,7 @@ class Browser:
 
     def act(self, instruction):
         self.actions.append(instruction)
+        return self.act_result
 
     def reload(self):
         pass
@@ -37,12 +39,12 @@ class Browser:
         self.closed = True
 
 
-def harness(tmp_path, *, kind="confirm_cancel", amount=0, pages=None, **overrides):
+def harness(tmp_path, *, kind="confirm_cancel", amount=0, pages=None, browser_result="ok", **overrides):
     browsers, records, events, updates, prompts, approvals = [], [], [], [], [], []
     approved_rows = []  # ledger stand-in: tests append an approved row, as the API does on /approve
     pages = iter(pages or ["confirm", "confirm"])
     def factory():
-        b = Browser(next(pages))
+        b = Browser(next(pages), act_result=browser_result)
         browsers.append(b)
         return b
     lessons = tmp_path / "lessons.md"
@@ -119,6 +121,18 @@ def test_verification_failure_is_not_pass(tmp_path):
     h.graph.invoke(h.initial, h.cfg)
     result = h.graph.invoke(Command(resume=True), h.cfg)
     assert result["outcome"] == "fail" and result["receipt"] is None
+
+
+def test_failed_final_click_is_not_verified_and_result_returns_to_model(tmp_path):
+    h = harness(tmp_path, browser_result="failed: click timed out", max_steps=2)
+    h.graph.invoke(h.initial, h.cfg)
+    h.approved_rows.append({"request_id": "request", "scope": "final_cancel", "status": "approved"})
+    result = h.graph.invoke(Command(resume=True), h.cfg)
+
+    assert result["outcome"] == "fail" and result["receipt"] is None
+    assert len(h.prompts) >= 2
+    import json
+    assert json.loads(h.prompts[1][1])["last_action_result"] == "failed: click timed out"
 
 
 def test_phone_site_uses_online_contact_through_policy_and_browser(tmp_path):

@@ -22,4 +22,9 @@ if __name__ == "__main__":
 
 def known_credentials() -> tuple[str, ...]:
     """Process secrets for leak detection; never return these through an API."""
-    return tuple(os.environ[name] for name in ("OPENAI_API_KEY", "SUPABASE_SERVICE_ROLE_KEY", "NOTTE_API_KEY", "TRACEROOT_API_KEY", "PHOTON_API_KEY") if os.environ.get(name))
+    named = ("OPENAI_API_KEY", "SUPABASE_SERVICE_ROLE_KEY", "NOTTE_API_KEY",
+             "TRACEROOT_API_KEY", "PHOTON_API_KEY")
+    values = [os.environ[name] for name in named if os.environ.get(name)]
+    values.extend(value for name, value in os.environ.items()
+                  if name.startswith("VAULT_") and value)
+    return tuple(values)

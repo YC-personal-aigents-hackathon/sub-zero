@@ -81,7 +81,8 @@ def classify_action(element_text: str = "", target_url: str = "", *,
     text = element_text.lower()
     path = unquote(urlsplit(target_url).path).lower().replace("-", " ").replace("_", " ")
     facts = f"{text} {path}"
-    if re.search(r"\b(confirm|complete|finalize)\s+(?:my\s+)?cancel(?:lation)?\b|\bcancel\s+(?:now|subscription|membership)\b", facts):
+    if re.search(r"\b(confirm|complete|finalize)\s+(?:my\s+)?cancel(?:lation)?\b|"
+                 r"\byes,\s*cancel\s+(?:my\s+)?(?:subscription|membership)\b|\bcancel\s+now\b", facts):
         kind = "confirm_cancel"
     elif re.search(r"\b(pay|purchase|buy|checkout)\b", facts):
         kind = "pay"

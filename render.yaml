@@ -1,0 +1,15 @@
+# Render Blueprint for the mock sites (T006). Owner: sumanthvelagala.
+# Render dashboard -> New -> Blueprint -> pick this repo and branch. See mocksites/README.md.
+services:
+  - type: web
+    name: subzero-mocksites
+    runtime: python
+    plan: free
+    buildCommand: pip install -r mocksites/requirements.txt
+    startCommand: uvicorn mocksites.server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: MOCK_ADMIN_TOKEN        # protects /api/state and /api/reset; read it in the dashboard
+        generateValue: true

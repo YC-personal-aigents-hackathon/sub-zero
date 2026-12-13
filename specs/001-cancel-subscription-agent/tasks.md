@@ -42,12 +42,12 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [ ] T061 Create the Supabase project, record the project URL and anon key in `.env.example` (names only), and share the service-role key with the team over a private channel; confirm the Postgres connection string works for `PostgresSaver` (research.md R3b)
 - [ ] T007 Write `supabase/migrations/0001_init.sql` and the access layer in `agent/ledger.py` for Subscription, VirtualCard, CancelRequest, ActionLog, Approval, Offer, Receipt, Playbook and `events` per data-model.md, with Postgres enums for `Subscription.status`, `CancelRequest.state`, `CancelRequest.outcome`, `ActionLog.policy_result`, `Approval.scope`, `Approval.status`, `Offer.decision` as defined in data-model.md; enable Realtime on `events`, `subscriptions` and `cancel_requests`; RLS read-only for the anon key
 - [x] T008 [P] Implement `agent/trace.py`: helpers to start a session trace, emit a step span, emit a block span (rule id + proposed action), emit a cap-change span; never log values from vault placeholders
-- [ ] T009 [P] Implement `agent/browser.py`: Notte session wrapper (`open`, `observe`, `act`, `screenshot`, `reload`, `viewer_url`, `close`) with vault placeholder substitution done inside the wrapper (research.md R3, policy P5)
-- [ ] T010 [P] Define the site-adapter interface in `adapters/base.py` per contracts/site-adapter.md (domain, start_url, login, billing_url, renewal_state, classify)
+- [x] T009 [P] Implement `agent/browser.py`: Notte session wrapper (`open`, `observe`, `act`, `screenshot`, `reload`, `viewer_url`, `close`) with vault placeholder substitution done inside the wrapper (research.md R3, policy P5)
+- [x] T010 [P] Define the site-adapter interface in `adapters/base.py` per contracts/site-adapter.md (domain, start_url, login, billing_url, renewal_state, classify)
 - [x] T011 Create the policy interface in `agent/policy.py`: `check(action, context) -> Allow | Block(rule_id, reason) | NeedsApproval(kind)`, initially returning Allow for everything. US2 fills in the rules
 - [x] T012 Create the FastAPI app skeleton in `agent/api.py` with `/chat`, `/approve`, `/ledger`, `/requests/{id}` routes returning stubs, matching contracts/agent-api.md, including error codes 400/404/409 and CORS for the dashboard origin
-- [ ] T013 Build mock-site server `mocksites/server.py` serving variant folders, with stable `data-testid` attributes for renewal state and offer prices, and one simple baseline gym site `mocksites/variants/seen/irongym/` (login, billing page, cancel flow with a confirm step, retention popup at $30)
-- [ ] T014 Implement `adapters/irongym.py` for the baseline mock site (domain, start_url, login via vault ref, billing_url, renewal_state parsing from the `data-testid` text)
+- [x] T013 Build mock-site server `mocksites/server.py` serving variant folders, with stable `data-testid` attributes for renewal state and offer prices, and one simple baseline gym site `mocksites/variants/seen/irongym/` (login, billing page, cancel flow with a confirm step, retention popup at $30)
+- [x] T014 Implement `adapters/irongym.py` for the baseline mock site (domain, start_url, login via vault ref, billing_url, renewal_state parsing from the `data-testid` text)
 
 **Checkpoint**: API boots, ledger works, browser wrapper can open the mock site
 
@@ -170,6 +170,16 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 ---
 
+## Backlog: real-site support (optional, after T037/T038; not needed for mock sites)
+
+**Purpose**: Wrapper features real merchant sites need. Adding them later does not change existing signatures.
+
+- [ ] T063 [P] Browser: reuse a logged-in Notte profile (`Browser(profile_id=...)`) so real-site runs skip login and 2-step checks; owner sumanthvelagala
+- [ ] T064 Browser: read a 2-step verification code from email/SMS (Notte persona email/SMS read actions) and fill it, or hand over to the user via `viewer_url()` / Photon when no inbox is configured; graph routing with shyam-1905, Photon prompt with rcvgonzales; owner sumanthvelagala
+- [ ] T065 [P] Browser + mock variant: follow a flow that opens a new tab or window (e.g. "chat with us to cancel"): detect the new tab, switch to it, close it after; add a matching variant to `mocksites/variants/seen/`; owner sumanthvelagala
+
+---
+
 ## Dependencies and Execution Order
 
 - New tasks T058 to T060 were added after the first numbering, so their IDs are out of order with their phase position. T058 (bench) needs T040 and a working agent; T059 needs T024.
@@ -194,7 +204,7 @@ GitHub members of `YC-personal-aigents-hackathon/sub-zero`. Role-to-person mappi
 | Owner | Area | Tasks |
 |---|---|---|
 | `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup | T001 T002 T003 T011 T012 T018 T019 T020 T021 T024 T025 T027 T028 T039 T053 T057 T059 T060 |
-| `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 |
+| `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 T063 T064 T065 |
 | `rcvgonzales` | Photon and web channels, intent parsing, tests | T005 T015 T017 T022 T029 T030 T031 T032 T033 T034 T035 T036 |
 | `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer, Next.js dashboard | T007 T008 T023 T026 T040 T041 T042 T043 T044 T045 T046 T047 T048 T054 T058 T061 T062 |
 | All | T052 (full quickstart run), T056 (rehearsal) | T052 T056 |
