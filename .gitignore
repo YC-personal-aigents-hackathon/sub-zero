@@ -3,3 +3,7 @@ __pycache__/
 .pytest_cache/
 .env
 .venv/
+
+# Disposable, verified Harbor checkouts and local grade exports
+/.bench/
+/eval/results/harbor/

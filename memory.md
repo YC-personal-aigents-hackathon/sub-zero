@@ -265,3 +265,9 @@ Tests: `PLAYWRIGHT_BROWSERS_PATH=/tmp/subzero-pw-cache uv run pytest -q` (237 pa
 What: Dashboard and web chat moved from `cliu78` to `shyam-1905`: T045 T046 T047 T048 T062 (and T044, ticked: the loop and API already write all five event types, and Realtime is enabled in `0001_init.sql`). Added T066 (approval card with Realtime), T067 (policy timeline from `events`), T068 (dashboard run/deploy notes, anon key only). `cliu78` keeps Supabase, ledger, tracing, eval and the bench runner (T058). T033 (web adapter route) stays done under `rcvgonzales`.
 Files: `specs/001-cancel-subscription-agent/tasks.md`, `AGENTS.md`.
 Gotchas: `cliu78` should not start T062; the scaffold is mine.
+
+### 2026-12-13 | cliu78 | T058 | PUBLIC DONE, RELEASE PENDING
+What: Verified the online and offline bootstrap of the specialist from TraceRoot PR #5. Ran 11 fresh Docker trials with Harbor 0.27.0. The owner question improved trusted completion from 0/5 to 5/5 on one repeated public case. Both completed 5/5. Direct-control trusted completion was 1/1. All 212 tests passed against 16bc323 plus this change.
+Files: eval/bench.py, eval/bench_results.py, eval/results/public/owner-check/, tests/unit/test_bench_*.py, eval/README.md, AGENTS.md, tasks.md, .gitignore.
+Interface: python -m eval.bench --commands prepares and verifies the checkout. Use --run after building the image. The --import-jobs option scores recorded outcomes without rerunning actions. The checked-in exports contain aggregate counts, per-attempt scores and local TraceRoot SDK records.
+Gotchas: The comparison is between our deterministic agents on existing public tasks. The six organizer cases require their release SHA, task IDs and a suitable model-free Harbor adapter. No official held-out results or hosted exports yet.
