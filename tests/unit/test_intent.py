@@ -98,3 +98,14 @@ def test_update_cap_still_works_for_explicit_commands(text, service, cap):
 def test_track_variants(text, service, price, cap):
     i = parse_intent(text)
     assert (i.name, i.service, i.monthly_price, i.cap) == ("track", service, price, cap)
+
+
+@pytest.mark.parametrize("text,price,cap", [
+    ("Track IronGym, my cap is $20", None, 20.0),                 # reviewer repro: cap must not become the price
+    ("Track IronGym with a $20 cap", None, 20.0),
+    ("Track IronGym, cap $20, $40/mo", 40.0, 20.0),
+    ("Track IronGym $40/mo", 40.0, None),
+])
+def test_track_cap_and_price_are_never_confused(text, price, cap):
+    i = parse_intent(text)
+    assert (i.name, i.monthly_price, i.cap) == ("track", price, cap)

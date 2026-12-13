@@ -54,3 +54,10 @@ def test_duplicate_is_not_created_twice_and_is_per_user():
 def test_rejects_silly_amounts(text):
     s = Store()
     assert "don't look right" in track(s, text) and s.tables["subscriptions"] == []
+
+
+def test_cap_only_input_asks_for_price_and_creates_nothing():
+    s = Store()
+    reply = track(s, "Track IronGym, my cap is $20")
+    assert "monthly price" in reply and "spending cap" not in reply.split("also need its")[1].split(".")[0]
+    assert s.tables["subscriptions"] == []

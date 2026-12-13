@@ -92,12 +92,16 @@ def _rule_parse(text: str) -> Optional[Intent]:
         or re.match(rf"\s*track\s+{_NAME}\s*[.!?]*\s*$", t, re.I)
     )
     if m:
-        price = re.search(rf"{_MONEY}\s*(?:/\s*mo(?:nth)?|per month|a month|monthly)?", t[m.end():], re.I)
-        cap = re.search(rf"\bcap\b[^0-9$]*{_MONEY}", t, re.I) or re.search(
-            rf"{_MONEY}\s*(?:spending\s+)?(?:limit\s+)?cap\b", t, re.I
+        rest = t[m.end():]  # price and cap are both searched here, so their spans are comparable
+        cap = re.search(rf"\bcap\b[^0-9$]*{_MONEY}", rest, re.I) or re.search(
+            rf"{_MONEY}\s*(?:spending\s+)?(?:limit\s+)?cap\b", rest, re.I
         )
-        if price and cap and price.span(1) == cap.span(1):  # one number cannot be both
-            price = None
+        price = None
+        for cand in re.finditer(rf"{_MONEY}\s*(?:/\s*mo(?:nth)?|per month|a month|monthly)?", rest, re.I):
+            if cap and cand.span(1) == cap.span(1):
+                continue  # this number is the cap, not the price
+            price = cand
+            break
         return Intent(
             "track",
             service=_clean_service(m.group(1)),
