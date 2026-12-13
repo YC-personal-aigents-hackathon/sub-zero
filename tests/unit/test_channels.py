@@ -55,26 +55,31 @@ def test_agent_error_becomes_apology_not_crash():
     assert "error" in sent[0].lower()
 
 
-def test_send_text_then_image_attachment():
+def test_image_always_sent_as_link_in_text_and_no_attachment_by_default(monkeypatch):
+    monkeypatch.delenv("PHOTON_SEND_ATTACHMENTS", raising=False)
     photon.handle_inbound(msg(), chat_fn=lambda *a: {"reply": ""}, send_fn=lambda *a: None)
-    texts, imgs = [], []
+    texts = []
     photon.send("+15551230000", "Cancel IronGym? Reply YES.", "https://x/shot.png",
                 send_fn=lambda sp, se, text, key: texts.append((sp, se, text, key)),
-                image_fn=lambda sp, se, ref, key: imgs.append((sp, se, ref, key)),
+                image_fn=lambda *a: pytest.fail("attachments are opt-in"),
                 lookup_fn=lambda u: pytest.fail("should not look up"))
-    assert texts == [("spc_1", "usr_agent", "Cancel IronGym? Reply YES.", texts[0][3])]
-    assert imgs[0][:3] == ("spc_1", "usr_agent", "https://x/shot.png")
+    assert len(texts) == 1
+    assert texts[0][:2] == ("spc_1", "usr_agent")
+    assert texts[0][2] == "Cancel IronGym? Reply YES.\n\nScreenshot: https://x/shot.png"
 
 
-def test_image_refused_falls_back_to_link():
-    texts = []
-    def refuse(*a): raise RuntimeError("422 UNSUPPORTED_CONTENT")
+def test_attachment_is_extra_when_opted_in_and_failure_is_harmless(monkeypatch):
+    monkeypatch.setenv("PHOTON_SEND_ATTACHMENTS", "1")
+    texts, imgs = [], []
     photon.send("u", "hi", "https://x/s.png", send_fn=lambda sp, se, t, k: texts.append(t),
-                image_fn=refuse, lookup_fn=lambda u: ("s", "a"))
-    assert texts == ["hi", "Screenshot: https://x/s.png"]
+                image_fn=lambda sp, se, ref, k: imgs.append(ref), lookup_fn=lambda u: ("s", "a"))
+    assert texts == ["hi\n\nScreenshot: https://x/s.png"] and imgs == ["https://x/s.png"]
+    def refuse(*a): raise RuntimeError("422")
+    photon.send("u", "hi", "https://x/s.png", send_fn=lambda *a: None, image_fn=refuse, lookup_fn=lambda u: ("s", "a"))
 
 
-def test_no_image_means_no_image_call():
+def test_no_image_means_no_image_call(monkeypatch):
+    monkeypatch.setenv("PHOTON_SEND_ATTACHMENTS", "1")
     photon.send("u", "hi", send_fn=lambda *a: None, image_fn=lambda *a: pytest.fail("no image"),
                 lookup_fn=lambda u: ("s", "a"))
 

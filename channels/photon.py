@@ -6,8 +6,8 @@ Outbound: `send(user_id, text, image_ref)` is called by the agent API (approval 
 
 Notes from the spike (research.md R2):
   - reply by space + sender id, never `parentMessageId` (threaded iMessage replies failed).
-  - Images: upload + attachment send; WhatsApp refuses attachments (422), so we fall back to
-    a link. iMessage attachments are untested live.
+  - Images go out as a link in the text. Attachments are opt-in: live tests showed iMessage
+    accepts them but they never appear on the phone, and WhatsApp refuses them (422).
   - We report `channel="imessage"` to the API for every Photon platform (iMessage or
     WhatsApp); the API enum only has `imessage` and `web`.
 """
@@ -168,24 +168,28 @@ def send(
     image_fn: Callable[[str, str, str, str], None] = _photon_send_image,
     lookup_fn: Callable[[str], Optional[tuple[str, str]]] = _lookup_route,
     key: Optional[str] = None,
+    attachments: Optional[bool] = None,
 ) -> None:
     """Outbound contract: send(user_id, text, image_ref). Raises LookupError if the user
     has never messaged us (we cannot start a conversation without a space).
 
-    With an image: send the text, then try the image as a real attachment. If the platform
-    refuses it (WhatsApp does), send the image as a link in a follow-up so the user still
-    gets the screenshot."""
+    The screenshot always goes out as a link inside the text, because live tests showed
+    Photon accepts iMessage attachments (`dispatched`) yet they never appear on the phone,
+    and personal WhatsApp refuses them. Real attachments are opt-in (PHOTON_SEND_ATTACHMENTS=1)
+    and sent in addition to the link, never instead of it. `image_ref` should be a public URL."""
     route = _routes.get(user_id) or lookup_fn(user_id)
     if route is None:
         raise LookupError(f"no Photon conversation known for {user_id!r}")
     _routes[user_id] = route
     base = key or "out-" + hashlib.sha256(f"{user_id}|{text}|{image_ref}".encode()).hexdigest()[:24]
-    send_fn(route[0], route[1], text, base)
-    if image_ref:
+    send_fn(route[0], route[1], format_outbound(text, image_ref), base)
+    if attachments is None:
+        attachments = os.environ.get("PHOTON_SEND_ATTACHMENTS") == "1"
+    if image_ref and attachments:
         try:
             image_fn(route[0], route[1], image_ref, f"{base}-img")
         except Exception:
-            send_fn(route[0], route[1], format_outbound("", image_ref).strip(), f"{base}-lnk")
+            pass  # the link already went out
 
 
 # --- Inbound handling ---------------------------------------------------------------------
