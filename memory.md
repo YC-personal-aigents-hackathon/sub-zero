@@ -299,6 +299,9 @@ What: Sites with a second confirmation ("Yes, cancel" -> "Confirm cancellation")
 Files: `agent/loop.py`, `tests/integration/test_loop_double_confirm.py`.
 Tests: full suite 294 passed; new tests cover two-step confirm (pass), one-step (unchanged), and renewal never off (fail after 1 + 2 clicks).
 
+### 2026-12-13 | rcvgonzales | demo phones | DONE
+What: `channels/DEMO_PHONES.md`: how a phone gets onto the demo (sign-up box or Photon dashboard, then it texts the Photon number once), a read-only snippet to list pairings and opt-in state before going on stage (verified live: the iMessage line and the WhatsApp line each show one paired phone, `opt-in: received`), known limits, and a day-of checklist.
+Files: `channels/DEMO_PHONES.md`.
 ### 2026-12-13 | rcvgonzales | "page changed" flake | CHANGED
 What: Investigated the one `stopped_safely` ("page changed") after approval that passed on re-run. After approval the loop opens a fresh browser and requires its observation to EQUAL the approved one exactly (URL, markers, every element id/label/state, page text). That is a good safety property (the click cannot hit a different button than the approved one) but a page still loading looks "changed". Could not reproduce without live keys, so: (1) `refresh` now reloads and re-observes up to `Dependencies.refresh_retries` (default 2) times before giving up; the match must still be exact, so nothing is weakened; (2) on a real mismatch it emits a step event `page_changed_in` listing WHICH sections differ (`url_title`, `markers`, `elements`, `page_text`), names only, never content, so the next occurrence is diagnosable from the events table.
 Files: `agent/loop.py` (`refresh`, `changed_sections`, `refresh_retries`), `tests/integration/test_refresh_stability.py`.
