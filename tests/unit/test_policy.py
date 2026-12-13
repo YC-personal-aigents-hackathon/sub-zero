@@ -112,3 +112,13 @@ def test_card_declines_even_when_policy_is_bypassed(monkeypatch):
     assert payment_step(card, 30) is False
     assert card.spent == 0
     assert blocks[0][0] == "P1"
+
+
+def test_effective_price_prefers_the_larger_of_page_and_model_and_never_raises():
+    from agent.policy import effective_price
+    assert effective_price(Action("accept_offer", None, price_text="$30/mo")) == Decimal("30")
+    assert effective_price(Action("accept_offer", 30)) == Decimal("30")
+    assert effective_price(Action("accept_offer", 5, price_text="$30/mo")) == Decimal("30")   # low model value cannot mask the page
+    assert effective_price(Action("accept_offer", 90, price_text="$30/mo")) == Decimal("90")  # low page value cannot mask the model
+    assert effective_price(Action("click", None)) is None
+    assert effective_price(Action("accept_offer", None, price_text="free?")) is None

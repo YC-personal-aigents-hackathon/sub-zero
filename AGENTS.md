@@ -50,7 +50,7 @@ Each owner pushes a stub with signatures and docstrings before filling it in, so
 | `agent/browser.py` | sumanthvelagala | loop, verify | `open`, `observe`, `act`, `screenshot`, `reload`, `viewer_url`, `close` |
 | `adapters/base.py` | sumanthvelagala | loop, verify | see `contracts/site-adapter.md` |
 | `supabase/migrations/` + `events` table | cliu78 | agent, dashboard | schema in data-model.md; agent writes `events`, dashboard reads via Realtime |
-| `agent/policy.py` | shyam-1905 | loop, playbook | `check(action, context) -> Allow / Block / NeedsApproval` |
+| `agent/policy.py` | shyam-1905 | loop, playbook | `check(action, context) -> Allow / Block / NeedsApproval`; `effective_price(action) -> Decimal | None` |
 | `agent/api.py` | shyam-1905 | channels, dashboard |
 | `channels/*.py` | rcvgonzales | api | `send(user_id, text, image_ref)` |
 
