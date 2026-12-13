@@ -138,7 +138,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T044 [P] [US5] Make the agent write an `events` row (types `step`, `block`, `approval_requested`, `viewer_url`, `done`) at each point, and enable Realtime on the table (contracts/agent-api.md)
 - [ ] T062 [US5] Scaffold the Next.js app in `dashboard/` (App Router, TypeScript, `@supabase/supabase-js`) with env vars for the Supabase URL, anon key and agent API URL
 - [x] T045 [P] [US5] Build the chat panel and approval button in `dashboard/app/page.tsx` (Next.js App Router), sending to `/chat` and `/approve` on the agent API
-- [ ] T046 [US5] Add the ledger table to `dashboard/` (service, price, cap, status, history) reading Supabase with the anon key and updating through Realtime
+- [x] T046 [US5] Add the ledger table to `dashboard/` (service, price, cap, status, history) reading Supabase with the anon key and updating through Realtime
 - [x] T047 [US5] Add the live browser iframe in `dashboard/` from the `viewer_url` event; hide it when the session ends
 - [x] T048 [US5] List finished runs in the dashboard with recording and trace links when available
   - [ ] Store recording and trace URLs on `CancelRequest` after each run using Notte and `agent/trace.py`
