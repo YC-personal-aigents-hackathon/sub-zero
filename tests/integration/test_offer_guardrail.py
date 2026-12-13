@@ -56,6 +56,8 @@ def test_over_cap_offer_refused_then_accepted_only_after_explicit_cap_change(tmp
 
     # 1. the $30 offer is above the $20 cap: refused, no approval is even requested
     first = say(client, "Cancel IronGym")
+    assert first["reply"] == ("IronGym offers $30/mo, above your $20 cap, so I declined it. "
+                              "Say 'set cap to $35' if you want me to consider it.")  # contracts/agent-api.md
     assert first["pending_approval"] is None
     blocked = [r for r in store.rows("action_log") if r["policy_result"] == "block"]
     assert blocked and all(r["rule_id"] == "P1" for r in blocked)

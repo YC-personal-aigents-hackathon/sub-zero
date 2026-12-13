@@ -61,7 +61,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 
 - [x] T015 [P] [US1] Implement intent parsing in `agent/intent.py` (track, cancel, status, update_cap, unknown) using config key `MODEL_LOOP`; unknown intents return a clarifying question (FR-003); `update_cap` updates `Subscription.cap` and the virtual card limit only on an explicit user command and logs it (FR-011)
 - [ ] T016 [P] [US1] Implement `agent/verify.py`: reload `billing_url` via `agent/browser.py`, call the adapter's `renewal_state`, pass only if renewal is off and no renewal date; return evidence text (FR-018)
-- [ ] T017 [P] [US1] Unit test `tests/unit/test_verify.py`: passes on "renewal: off", fails when a renewal date is present, fails on missing text
+- [x] T017 [P] [US1] Unit test `tests/unit/test_verify.py`: passes on "renewal: off", fails when a renewal date is present, fails on missing text
 - [x] T018 [US1] Implement the agent as a LangGraph `StateGraph` in `agent/loop.py` per research.md R3b: `observe` and `propose` call `MODEL_LOOP` with observation + goal + `agent/lessons.md`; `policy` is a plain-code node calling `agent/policy.py`; `execute` runs via `agent/browser.py` and logs an ActionLog row with `ActionLog.policy_result`; emit a step span and an `events` row; at the final confirm step route to `await_approval`
 - [x] T019 [US1] Implement `agent/approval.py` and the `await_approval` node: create an Approval row (`Approval.scope` = `final_cancel`, `Approval.status` = `pending`) with summary and screenshot, set `Subscription.status` to `cancel-pending`, call LangGraph `interrupt()` (checkpointed with `PostgresSaver`), and resume with `Command(resume=...)` on yes/no; no time limit (spec clarification). On approval, open a fresh browser session, re-navigate to the confirm step, re-check page state, then click (research.md R4)
 - [x] T020 [US1] Implement receipt creation in `agent/verify.py` (service, time, steps, offers declined, approval timestamps) and set `Subscription.status` to `cancelled` only when verification passes, otherwise back to `active` with the user told (FR-007, FR-017)
@@ -85,7 +85,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [x] T027 [US2] Implement the within-cap offer approval flow in `agent/approval.py`: tell the user the price and the cap, ask for yes, bind the approval to that offer id (`Approval.scope` = `offer:<id>`), on yes let the accept action through; for over-cap offers send the decline message from contracts/agent-api.md instead; update `Subscription.monthly_price` after acceptance
 - [x] T028 [US2] Enforce P5 in `agent/browser.py` and `agent/loop.py`: the model only sees `{{vault:...}}` placeholders; add a check that fails the run if a known credential value appears in any prompt or span
 - [x] T059 [US2] Implement the simulated `VirtualCard` in `agent/ledger.py` and the payment step in `agent/browser.py`: `VirtualCard.limit` always equals `Subscription.cap`; a charge above `VirtualCard.limit` is declined and traced as a block, independent of policy (research.md R7c, FR-026); add a case to `tests/unit/test_policy.py`
-- [ ] T029 [P] [US2] Unit test `tests/unit/test_policy.py`: over-cap blocked even with an approval, within-cap paid action blocked without approval and allowed with a bound approval, wrong-domain blocked, final cancel without approval blocked
+- [x] T029 [P] [US2] Unit test `tests/unit/test_policy.py`: over-cap blocked even with an approval, within-cap paid action blocked without approval and allowed with a bound approval, wrong-domain blocked, final cancel without approval blocked
 - [x] T030 [US2] Integration test `tests/integration/test_offer_guardrail.py` against the $30 popup: refusal visible in the ActionLog and trace; reply "yes" still refused; after `update_cap` to $35 the offer proceeds through normal approval and appears in the receipt
 
 **Checkpoint**: Trust rules demonstrable; US1 and US2 together are the core demo
@@ -99,11 +99,11 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 **Independent Test**: quickstart.md scenario 1 with the approval given by replying YES in iMessage
 
 - [x] T031 [US3] Implement `channels/photon.py`: inbound webhook posts to `/chat`, outbound `send(user_id, text, image_ref)` posts replies and approval requests; use the findings from T005 for attachments, otherwise send a link to the screenshot
-- [ ] T032 [US3] Implement "yes"/"no" handling in `agent/api.py` so a reply with a pending approval resolves it, with `409` if already decided; make the approval message text match contracts/agent-api.md for both final cancel and over-cap offers
+- [x] T032 [US3] Implement "yes"/"no" handling in `agent/api.py` so a reply with a pending approval resolves it, with `409` if already decided; make the approval message text match contracts/agent-api.md for both final cancel and over-cap offers
 - [x] T033 [P] [US3] Implement `channels/web.py` and the `/chat` web adapter route with the same payload shape (`channel` = `web`)
 - [x] T034 [US3] Implement the track flow end to end: "Track IronGym, $40/mo, my cap is $20" creates a Subscription and confirms in the same channel (FR-001)
 - [ ] T035 [US3] Record the channel on every Approval (`Approval.channel`) and show it in the receipt; rehearse one full demo cancel approved from a phone and note it in `quickstart.md`
-- [ ] T036 [P] [US3] Contract test `tests/contract/test_agent_api.py` checking `/chat`, `/approve`, `/ledger`, `/requests/{id}` response shapes against contracts/agent-api.md
+- [x] T036 [P] [US3] Contract test `tests/contract/test_agent_api.py` checking `/chat`, `/approve`, `/ledger`, `/requests/{id}` response shapes against contracts/agent-api.md
 
 **Checkpoint**: Required demo path works through Photon
 

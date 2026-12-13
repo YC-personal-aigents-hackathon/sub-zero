@@ -165,7 +165,8 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
     def log_decision(s, action, decision):
         result = "block" if isinstance(decision, policy.Block) else "needs_approval" if isinstance(decision, policy.NeedsApproval) else "allow"
         row = {"request_id": s["request_id"], "step_no": s.get("step_no", 0) + 1,
-               "action": {"kind": action.kind, "instruction": s["proposed"]["instruction"]},
+               "action": {"kind": action.kind, "instruction": s["proposed"]["instruction"],
+                      "amount": None if action.amount is None else str(action.amount)},
                "source": "loop", "policy_result": result,
                "rule_id": getattr(decision, "rule_id", None), "reason": getattr(decision, "reason", None)}
         d.guard.check(row)
