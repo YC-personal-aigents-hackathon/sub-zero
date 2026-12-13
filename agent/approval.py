@@ -16,6 +16,7 @@ from uuid import NAMESPACE_URL, uuid5
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command, interrupt
 
+from agent import messages
 from agent.browser import Browser
 
 
@@ -95,9 +96,7 @@ def _decline_offer(services, state, subscription, offer, *, over_cap):
         "over_cap": over_cap, "decision": "declined", "approval_id": None,
     })
     if over_cap:
-        message = (f"{subscription['service']} offers ${price:g}/mo, above your ${cap:g} cap, "
-                   f"so I declined it. Say 'set cap to ${price + Decimal(5):g}' "
-                   "if you want me to consider it.")
+        message = messages.over_cap_message(subscription["service"], price, cap)
         services.send(subscription["user_ref"], message, None)
     return {"approved": False, "executed": False, "decision": "block" if over_cap else "declined"}
 

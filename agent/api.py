@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field
 
-from agent import config, intent, ledger, loop, trace, track
+from agent import config, intent, ledger, loop, messages, trace, track
 
 
 def now():
@@ -107,7 +107,7 @@ class Service:
                 scope = f"offer:{offer_id}"
             if not self.pending(rid):
                 self.store.insert("approvals", {"id": str(uuid4()), "request_id": rid, "scope": scope,
-                    "summary": f"Cancel {subscription['service']}? {summary}. Reply YES.", "status": "pending", "channel": request["channel"]})
+                    "summary": messages.final_cancel_message(subscription["service"], summary), "status": "pending", "channel": request["channel"]})
             self.store.update("subscriptions", {"status": "cancel-pending"}, id=subscription["id"])
 
         def approved_rows(rid):
@@ -121,10 +121,26 @@ class Service:
         self.graphs[request_id] = graph
         return graph
 
+    def over_cap_reply(self, request_id):
+        """Contract text for an offer refused by the hard cap (P1), or None."""
+        offer_kinds = {"offer", "accept", "accept_offer", "upgrade"}
+        blocks = [r for r in self.store.rows("action_log", request_id=request_id)
+                  if (r.get("policy_result") == "block" and r.get("rule_id") == "P1"
+                      and r.get("reason") == "Amount exceeds the hard spending cap"
+                      and (r.get("action") or {}).get("kind") in offer_kinds
+                      and (r.get("action") or {}).get("amount"))]
+        if not blocks:
+            return None
+        request = self.one("cancel_requests", id=request_id)
+        subscription = self.one("subscriptions", id=request["subscription_id"])
+        return messages.over_cap_message(subscription["service"], blocks[-1]["action"]["amount"], subscription["cap"])
+
     def response(self, request_id, result):
         pending = self.pending(request_id)
-        return {"reply": pending["summary"] if pending else result.get("reply", "Cancellation is running."),
-                "request_id": request_id, "pending_approval": pending}
+        reply = pending["summary"] if pending else result.get("reply", "Cancellation is running.")
+        if not pending and result.get("outcome") != "pass":
+            reply = self.over_cap_reply(request_id) or reply
+        return {"reply": reply, "request_id": request_id, "pending_approval": pending}
 
     def approve(self, approval_id, decision, channel):
         with self.lock:

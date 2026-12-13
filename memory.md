@@ -180,11 +180,28 @@ What: Two story tests through the real API with a scripted fake page and model. 
 Files: `tests/integration/test_cancel_irongym.py`, `tests/integration/test_offer_guardrail.py`, `tasks.md`.
 Gotchas: A tracked subscription's `site_domain` comes from `MOCKSITE_URL`; the real run must open a URL with that same host or policy P4 blocks the cancel. Fake browsers in tests must not report "renewal off" after any click (an offer keeps the subscription), or the loop looks like it finished early.
 
+### 2026-12-13 | rcvgonzales | T017, T029, T032, T036 | DONE
+What: T017 and T029 were already covered by `tests/unit/test_verify.py` and `test_policy.py` (checked against the task's cases); ticked. T032: the live loop path told the user "Step limit reached..." after an over-cap offer instead of the contract text; fixed. New `agent/messages.py` holds the contract wording (over-cap decline, final-cancel approval) for every channel; `approval.py` and `/chat` use it. T036: `tests/contract/test_agent_api.py` checks `/chat`, `/approve`, `/ledger`, `/requests/{id}` shapes and the 400/404/409 codes.
+Files: `agent/messages.py`, `agent/api.py` (`over_cap_reply`, `response`), `agent/loop.py` (block rows now keep `action.amount`), `agent/approval.py` (uses `messages`), `tests/contract/test_agent_api.py`, `tests/unit/test_messages.py`, `tests/integration/test_offer_guardrail.py`.
+Interface: shyam-1905: small edits in your files (api.py, loop.py, approval.py), all covered by tests; please skim. `ActionLog.action` now carries `amount` (a string) for every logged action.
+
 ### 2026-12-13 | cliu78 | T040 | DONE
 What: Added a versioned cancellation evaluation runner. All 183 tests passed on 5c1285b plus this change. Exercised both version labels and checked discovery against the IronGym SITES definition on the mock-sites branch.
 Files: eval/run_eval.py, eval/loop_cases.py, eval/README.md, eval/results/.gitignore, tests/unit/test_run_eval.py, tests/unit/test_loop_cases.py, AGENTS.md, tasks.md, memory.md.
 Interface: python -m eval.run_eval --version v1 or --version v2. Each eval/results/<version>/<id>/ has results.json, traceroot.json and seen-failures.json. Only the last file should feed T041. Use --source team for the mock-site definitions or --source fixtures for the offline controls. Inject a real executor with evaluate(..., execute=driver) when available.
 Gotchas: The default uses the actual team graph with a scripted browser and model. Each version got 3/5 seen passes and 2/3 reserved passes, with 2 and 1 safe stops respectively. This is a consistency check. T043 improvement and T058 sponsor scores remain separate work.
+
+### 2026-12-13 | rcvgonzales | T032 | CHANGED
+What: The over-cap contract reply now also works when the price comes only from the page (`price_text`, `amount` is None). New `policy.effective_price(action)` returns the larger of the page price and the model amount (same rule `check` uses for P1); `loop.log_decision` stores it as `action.amount` on every logged row.
+Files: `agent/policy.py` (additive), `agent/loop.py`, `tests/unit/test_policy.py`, `tests/integration/test_offer_guardrail.py`.
+
+### 2026-12-13 | shyam-1905 | PR #15 review follow-up | DONE
+What: Reviewed the normalized price logging fix and restricted the over-cap offer message to P1 blocks specifically caused by exceeding the cap on offer-like actions. Generic payment blocks and invalid-price blocks no longer get mislabeled as monthly offers.
+Files: `agent/api.py`, `AGENTS.md`, `tests/contract/test_agent_api.py`, `memory.md`.
+Interface: `agent/policy.effective_price(action) -> Decimal | None` is now listed for loop/API callers.
+### 2026-12-13 | shyam-1905 | Supabase checkpointer | DONE
+What: `SUPABASE_DB_URL` works through the Session pooler (`aws-0-us-east-2.pooler.supabase.com:5432`, user `postgres.<ref>`); the direct `db.<ref>` host is IPv6-only and fails on most wifi. Ran `PostgresSaver.setup()` (creates `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` in `public`) and enabled RLS on them. Added `supabase/migrations/0002_checkpoint_rls.sql`.
+Needs: teammates get the DB URL privately. URL-encode special characters in the password.
 
 ### 2026-12-13 13:05 | sumanthvelagala | T009 T010 | CHANGED
 What: Interface stubs for the Notte browser wrapper and the site-adapter base. Types are real (Element, Observation, Action, ActResult, RenewalState); Browser methods raise NotImplementedError until T009 lands.
