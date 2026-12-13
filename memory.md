@@ -435,6 +435,10 @@ What: `api.Service(playbooks=...)` loads the site's verified playbook into `Depe
 Files: `agent/api.py`, `agent/runtime.py` (shyam-1905's, small), `tests/integration/test_playbook_api.py`.
 Needs: on the hosted agent set `PLAYBOOK_STORE=supabase` so playbooks survive restarts (default is a local dir, lost on redeploy).
 
+### 2026-12-13 | shyam-1905 | #36 / T059 | DONE
+What: Paid browser actions charge the simulated virtual card immediately before execution using the cap from the run context, which the API refreshes on approval. Successful charges produce a request event. Card declines record a P1 block with a plain reason and stop before the browser click.
+Files: `agent/loop.py`, `tests/unit/test_virtual_card.py`.
+
 ## 2026-12-13 rcvgonzales: approval screenshot (issue #44)
 - Built: loop `prepare` calls `Dependencies.save_screenshot(rid, browser.screenshot())` before closing the browser (failure = approval without image). `Service.save_screenshot` stores it under an unguessable name in SCREENSHOT_DIR (default .screenshots, gitignored), remembers the URL, and the approval row gets `screenshot_ref`. New `GET /screenshots/{32 hex}.png|jpg`. Photon appends the link to the approval text.
 - Needs on the deployed agent: set `AGENT_PUBLIC_URL` (public URL of the agent API) so the link works from a phone; without it the link is a relative path. Note the screenshot endpoint is unauthenticated by design (unguessable name); see #47.
