@@ -51,7 +51,13 @@ class Service:
         self.checkpointer = checkpointer
         self.playbooks = playbooks  # agent.playbook Store (US6): None = never replay or save
         self.graphs = {}
-        self.lock = RLock()
+        self.lock = RLock()          # guards the table of per-user locks only
+        self._user_locks = {}
+
+    def lock_for(self, user_ref):
+        """One lock per user: a slow browser run for one user no longer blocks everyone else."""
+        with self.lock:
+            return self._user_locks.setdefault(user_ref, RLock())
 
     def one(self, table, **filters):
         rows = self.store.rows(table, **filters)
@@ -214,7 +220,9 @@ class Service:
         return {"reply": reply, "request_id": request_id, "pending_approval": pending}
 
     def approve(self, approval_id, decision, channel):
-        with self.lock:
+        a = self.one("approvals", id=approval_id)
+        owner = self.one("subscriptions", id=self.one("cancel_requests", id=a["request_id"])["subscription_id"]).get("user_ref")
+        with self.lock_for(owner):
             a = self.one("approvals", id=approval_id)
             if a["status"] != "pending":
                 raise HTTPException(409, "Approval already decided")
@@ -236,7 +244,7 @@ class Service:
                 return self.response(request["id"], result)
 
     def chat(self, body):
-        with self.lock:
+        with self.lock_for(body.user_id):
             decision = intent.parse_decision(body.text)
             if decision:
                 pending = []
