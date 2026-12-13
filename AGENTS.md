@@ -37,7 +37,7 @@ The person-to-area mapping is provisional. To swap, edit this table and the one 
 
 ## PR merge agent
 
-`.claude/agents/pr-merger.md` defines an agent that polls open PRs, reviews the diff, resolves conflicts, and squash-merges clean ones. It skips drafts and PRs labelled `hold` or `wip`. It never force-pushes and never pushes to `main`. When a conflict needs a judgement call it tags the PR author instead of guessing. To stop it from merging your PR, mark it draft or add the `hold` label.
+The monitor runs as a **Codex** agent in its own terminal pane (started from the lead's Orca session). Its rules are in `.claude/agents/pr-merger.md`; the Claude `pr-merger` subagent is not used. The rules define an agent that polls open PRs, reviews the diff, resolves conflicts, and squash-merges clean ones. It skips drafts and PRs labelled `hold` or `wip`. It never force-pushes and never pushes to `main`. When a conflict needs a judgement call it tags the PR author instead of guessing. To stop it from merging your PR, mark it draft or add the `hold` label.
 
 ## Interfaces to agree in the first 30 minutes
 
