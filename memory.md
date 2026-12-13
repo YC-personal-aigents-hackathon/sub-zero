@@ -338,3 +338,8 @@ What: The dashboard lists tracked subscriptions from GET /ledger with a monthly 
 Files: `dashboard/components/LedgerTable.tsx`, `dashboard/lib/realtime.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
 Interface: `useRealtimeTable(table, onChange)` calls back with the Supabase change payload for inserts, updates, and deletes on the named public table.
 Gotchas: The live agent allows port 3000 by default. Set the agent's `DASHBOARD_ORIGIN` to the dashboard origin when using a different port. The ledger branch's dev server uses 3002.
+
+### 2026-12-13 14:55 | sumanthvelagala | #39 adapter half | CHANGED
+What: For offers, `adapter.resolve()` now returns `amount` = the page's own price (from `data-testid=offer-price`, was None) and `offer_id` = a stable UUID (uuid5 of run id, site, page path, price text; was "irongym:$30.00/mo", not a valid `offers.id`). Same offer in the fresh browser after approval -> same id; another request or a changed price -> a different id, so old approvals never match. `loop_parts(run_id)` binds the run id into resolve.
+Files: `adapters/base.py`, `tests/unit/test_offer_facts.py`.
+Needs (shyam-1905, #39 API half): in `agent/api.py` prepare(), use `action.offer_id` as `offers.id` and in the scope `offer:<id>` instead of `uuid4()`, and store `action.amount` (now the DOM price) as `offers.price`; write the approval row's `amount` so P2's `_approved(..., amount)` matches.
