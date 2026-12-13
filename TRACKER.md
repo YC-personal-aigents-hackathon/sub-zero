@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-13 22:41 UTC · main at `1ab740d Make the post-approval page check tolerant of load timing and diagnosable (#30)`_
+_Updated 2026-12-13 22:43 UTC · main at `10a2f7a Add demo phones guide and day-of checklist (#31)`_
 
 **Overall: 45/68 tasks done (66%)**
 
@@ -21,11 +21,11 @@ _Updated 2026-12-13 22:41 UTC · main at `1ab740d Make the post-approval page ch
 | [#41](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/41) | `rcvgonzales` | unknown | Plain-language final replies for every site outcome |
 | [#40](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/40) | `sumanthvelagala` | unknown | Adapter lookup finds every mock gym through the API; tick T016 |
 | [#32](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/32) | `rcvgonzales` | unknown | Fix: all 12 mock sites trackable and cancellable (adapter registration + name resolution) |
-| [#31](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/31) | `rcvgonzales` | unknown | Demo phones guide and day-of checklist |
 | [#28](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/28) | `shyam-1905` | unknown | Build dashboard chat and approval controls (T045, T066) |
 
 ## Recently merged
 
+- [#31](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/31) Demo phones guide and day-of checklist (`rcvgonzales`)
 - [#30](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/30) Post-approval page check: retry on load timing, name what changed (`rcvgonzales`)
 - [#29](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/29) Mount web chat + phone sign-up on agent.runtime; plain approval text (`rcvgonzales`)
 - [#26](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/26) Build the live subscription ledger (T046) (`shyam-1905`)
@@ -35,7 +35,6 @@ _Updated 2026-12-13 22:41 UTC · main at `1ab740d Make the post-approval page ch
 - [#21](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/21) Photon listener keeps its position across restarts (`rcvgonzales`)
 - [#20](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/20) T041 and T042 · Review failed seen cases and verify lesson reload (`cliu78`)
 - [#19](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/19) Channels runbook + demo script, test commands in AGENTS.md, CI workflow (`rcvgonzales`)
-- [#18](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/18) Tests guide: how to run each test and what it proves (`rcvgonzales`)
 
 ## Next up (not started)
 
