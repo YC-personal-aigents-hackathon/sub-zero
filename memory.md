@@ -368,6 +368,21 @@ Interface: Set TRACEROOT_PROJECT_ID to the ID from the hosted dashboard URL to e
 Tests: 328 passed in the offline suite. Added another multi-approval case and all 30 focused trace and API tests passed. Used an in-memory exporter and checkpointer.
 Gotchas: Waiting for a human has no deadline. Each active turn closes its span, so use ledger timestamps for total elapsed time. Disabled or unconfigured tracing leaves the link empty. Notte recording links remain separate.
 
+## 2026-12-13 rcvgonzales: plain final replies for every site outcome
+- Built: `messages.final_message(service, outcome, reply)`; `api.final_reply` uses it for every finished run (pass too). Wording only, outcomes still decided by the loop and verifier. 108 new test cases: 12 sites x 9 loop endings, plus the call-only case.
+- Checked live on oldironclub (real loop, deployed mock site): ends `stopped_safely`, no browser opened.
+- Finding for owners: no adapter sets `Dependencies.phone_number`, so the call-only reply never includes 1-800-555-0199 (the call wall's tel link). Spec says tell the user. Needs the adapter or loop owner (Sumanth / Shyam) to scrape the tel: link on the route page. Not changed by me.
+- Not run: the model-driven pause trap, double confirm and survey loop sites need OPENAI_API_KEY and Notte; their endings map to the same replies tested above.
+
+## 2026-12-13 rcvgonzales: self-attack on intent, web channel and caps
+- Probed my own surfaces with hostile input. Held: client user_id ignored, bad/missing/odd-case tokens 401, negated/quoted/injected cap commands never become update_cap.
+- Fixed: "track IronGym $1e9 cap $20" priced it at $1 (now asks for the price); unauthenticated /web/session and the outbox grew without limit (caps 5000 sessions, 200 messages); 1 MB chat text accepted (now 413 above 2000 chars); "set cap to $1000000" was accepted (api now refuses outside $0 to $100,000, 1 small edit in agent/api.py).
+- Open QA issues #36 #37 #39 #43 #44 #45 #35 #34 are other owners' files; none assigned to me.
+
+## 2026-12-13 rcvgonzales: call-only phone number wired (answers review on #41)
+- Built: `SiteAdapter.phone_from(obs)` (pure: tel: link, else phone-shaped text), `phone_finder` (one vault-logged-in browser, opens `route_url`, closes), `loop_parts` passes `find_phone` only for sites with no online route. `Dependencies.find_phone` in agent/loop.py (small edit, Shyam's file): called once at step 0; failure means no number, still `stopped_safely`. `MockGymAdapter.route_url` = /{slug}/cancel/route (Sumanth's file, 1 line).
+- Test: tests/contract/test_call_only_phone.py goes through POST /chat. Chat and email sites are unchanged (no finder).
+
 ### 2026-12-13 16:10 | sumanthvelagala | T049 T050 T051 | DONE
 What: Playbooks. A verified run (outcome pass) is saved per adapter as ordered steps `{instruction: "click <el>", expect_text: "<element label>", role}`; values keep `{{vault:...}}` placeholders and a playbook containing any known credential is refused. On replay the loop asks the playbook for the next step before calling the model: it replays only when the current page shows exactly one element with that label (and role), using that element's FRESH id; on the first mismatch, a policy block, a failed action or when steps run out it hands over to the model for the rest of the run (event `step` `{"playbook": "fallback", "at_step": n}`). Replayed actions go through `policy.check`, P2/P3 approval, the fresh-session refresh and code verification unchanged; ActionLog rows carry `source: "playbook"`.
 Files: `agent/playbook.py`, `agent/loop.py` (opt-in: `Dependencies.playbook=None`, ~20 lines in `propose` + `source` in `log_decision`), `tests/integration/test_playbook.py`.

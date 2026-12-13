@@ -71,6 +71,9 @@ class Dependencies:
     model_name: str | None = None
     max_steps: int = 40
     phone_number: str | None = None
+    # Called once, only when the site has no online route, to read the listed phone number
+    # (code reads the page; the model never sees it). Failures mean "no number known".
+    find_phone: Callable[[], str | None] | None = None
     has_online_route: bool = True
     contact_instruction: str | None = None
     # Approved approval rows (request_id, scope, status, amount) from the ledger, never from the model.
@@ -121,6 +124,7 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
         raise RuntimeError("Configure loop dependencies before building a run")
     d = dependencies
     browser = None
+    phone = d.phone_number
 
     def close():
         nonlocal browser
@@ -134,8 +138,8 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
         d.event(s["request_id"], kind, payload)
 
     def finish(s, outcome, reply, receipt=None):
-        if d.phone_number and d.phone_number not in reply:
-            reply = f"The site lists {d.phone_number}. " + reply
+        if phone and phone not in reply:
+            reply = f"The site lists {phone}. " + reply
         values = {"state": "done", "outcome": outcome, "reply": reply, "receipt": receipt}
         d.guard.check(values)
         d.update(s["request_id"], values)
@@ -159,8 +163,14 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
         nonlocal browser
         if s.get("step_no", 0) >= d.max_steps:
             return finish(s, "fail", "Step limit reached; renewal has not been verified off.")
-        if d.phone_number and not s.get("step_no"):
-            reply = f"The site lists {d.phone_number}."
+        nonlocal phone
+        if not phone and not d.has_online_route and d.find_phone and not s.get("step_no"):
+            try:
+                phone = d.find_phone()
+            except Exception:
+                phone = None
+        if phone and not s.get("step_no"):
+            reply = f"The site lists {phone}."
             if not d.has_online_route:
                 return finish(s, "stopped_safely", reply + " No online cancellation route is available.")
             emit(s, "step", {"message": reply + " I will use the site's online route."})
@@ -193,7 +203,7 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
                                           "last_action_result": s.get("last_action_result"),
                                           "online_contact": d.contact_instruction}))
         proposed = d.guard.check(d.model(d.model_name or config.get("MODEL_LOOP"), prompt))
-        if d.phone_number and d.contact_instruction and not s.get("step_no"):
+        if phone and d.contact_instruction and not s.get("step_no"):
             proposed = d.guard.check({"instruction": d.contact_instruction})
         if not isinstance(proposed, dict) or not isinstance(proposed.get("instruction"), str):
             raise ValueError("Invalid model action")

@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-13 22:51 UTC · main at `d85377a Polish the Subzero dashboard shell (T068) (#46)`_
+_Updated 2026-12-13 22:55 UTC · main at `bc1ae06 Plain-language final replies for every site outcome (#41)`_
 
 **Overall: 48/68 tasks done (70%)**
 
@@ -16,13 +16,13 @@ _Updated 2026-12-13 22:51 UTC · main at `d85377a Polish the Subzero dashboard s
 
 | PR | Author | State | Title |
 |---|---|---|---|
-| [#41](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/41) | `rcvgonzales` | unknown | Plain-language final replies for every site outcome |
 | [#28](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/28) | `shyam-1905` | unknown | Build dashboard chat and approval controls (T045, T066) |
 
 ## Recently merged
 
 - [#46](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/46) Polish the Subzero dashboard shell (T068) (`shyam-1905`)
 - [#42](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/42) T023 · Preserve one TraceRoot trace across cancellation approvals (`cliu78`)
+- [#41](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/41) Plain-language final replies for every site outcome (`rcvgonzales`)
 - [#40](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/40) Adapter lookup finds every mock gym through the API; tick T016 (`sumanthvelagala`)
 - [#32](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/32) Fix: all 12 mock sites trackable and cancellable (adapter registration + name resolution) (`rcvgonzales`)
 - [#31](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/31) Demo phones guide and day-of checklist (`rcvgonzales`)
@@ -30,7 +30,6 @@ _Updated 2026-12-13 22:51 UTC · main at `d85377a Polish the Subzero dashboard s
 - [#29](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/29) Mount web chat + phone sign-up on agent.runtime; plain approval text (`rcvgonzales`)
 - [#26](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/26) Build the live subscription ledger (T046) (`shyam-1905`)
 - [#25](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/25) T047 T048 T067: Add dashboard activity, live browser, and replays (`shyam-1905`)
-- [#24](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/24) Mock-site variants, smol machine, live eval driver (T004, T006, T037, T038) (`sumanthvelagala`)
 
 ## Next up (not started)
 

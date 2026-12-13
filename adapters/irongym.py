@@ -21,6 +21,7 @@ class MockGymAdapter(SiteAdapter):
         self.start_url = f"{root}/account"
         self.billing_url = f"{root}/billing"
         self.confirm_url = f"{root}/cancel/confirm"
+        self.route_url = f"{root}/cancel/route"
         self.has_online_route = has_online_route
 
 

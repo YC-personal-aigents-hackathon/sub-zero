@@ -109,3 +109,9 @@ def test_track_variants(text, service, price, cap):
 def test_track_cap_and_price_are_never_confused(text, price, cap):
     i = parse_intent(text)
     assert (i.name, i.monthly_price, i.cap) == ("track", price, cap)
+
+
+def test_scientific_notation_is_not_read_as_a_price():
+    p = parse_intent("track IronGym $1e9 cap $20")
+    assert p.monthly_price is None          # asked for, never silently $1
+    assert parse_intent("set cap to $1e3").name != "update_cap"
