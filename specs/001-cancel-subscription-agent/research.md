@@ -10,6 +10,8 @@
 
 ## R2. Photon iMessage channel (unverified)
 
+> **Spike notes (rcvgonzales, from the docs; not yet run live):** Our key format (`pho_sk_`) is Photon **Beta (2.0)**: REST at `https://api.photon.codes/v1`, Python client `photonhq-api==0.6.0`, headers `Authorization: Bearer <key>` and `Photon-Version: 2026-07-01`. Needs the project id (`pho_prj_...`). Inbound: Socket.IO (`/v1/projects/<id>/events/ws`, no public URL) or a webhook to a public HTTPS URL (Standard Webhooks signing). Outbound: `projects.send_message` with `spaceId`, `senderId` (= `receivedBy.id`), `parentMessageId`, idempotency key. iMessage on Beta supports text, attachments, voice, replies, read receipts, typing. Spike: `channels/photon_spike.py`.
+
 - **Decision**: Adapter receives inbound messages by webhook, calls the agent API, and posts replies. Approval requests carry a text summary; screenshot attached if Photon supports images, otherwise a link to the screenshot on the dashboard.
 - **Rationale**: Photon is required for the demo and has the highest setup risk, so it starts first.
 - **Open**: Image support and webhook shape are PRD open items. Ask at kickoff.
