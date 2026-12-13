@@ -419,6 +419,10 @@ What: Recognized the dashboard's “What is my status?” shortcut and return a 
 Files: `agent/intent.py`, `agent/api.py`, `tests/unit/test_intent.py`, `tests/contract/test_api.py`.
 Tests: `PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run pytest -q tests/unit/test_intent.py tests/contract/test_api.py` (42 passed).
 
+## 2026-12-13 rcvgonzales: phone rehearsal feedback (slow replies, "Track IronGym" asked for examples)
+- "Track IronGym" for a known mock site now needs no examples: price = the site's listed price, cap defaults to that price, and the reply says so and how to change it. Unknown services still ask.
+- Photon replies "Working on it. This can take about a minute." at once for cancel and YES/NO (the browser run is slow); agent call timeout 60s -> 240s (`AGENT_TIMEOUT`), because a 60s cut-off turned slow-but-fine runs into "I hit an error".
+
 ### 2026-12-13 15:50 | sumanthvelagala | #53 playbooks wired into the API | CHANGED
 What: `api.Service(playbooks=...)` loads the site's verified playbook into `Dependencies.playbook` when a request starts and, after a verified pass (in `chat` and `approve`), saves the run with `playbook.from_run` (+ `observations_from_history` from the checkpoints). The playbook key is the subscription's `adapter`. A load or save error is logged and never blocks a cancel. `playbooks=None` (default) = no replay, no save. `agent/runtime.py` passes `playbook.default_store()`.
 Files: `agent/api.py`, `agent/runtime.py` (shyam-1905's, small), `tests/integration/test_playbook_api.py`.
