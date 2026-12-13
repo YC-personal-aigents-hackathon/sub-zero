@@ -14,7 +14,9 @@ Hackathon: Sun 2026-12-13, SF. Held-out tasks 15:45, submit on BuilderBase by 17
 - Approval waits **indefinitely**. Ledger stays `cancel-pending`. After approval, open a fresh browser session and re-check page state before the final click.
 - Pass = renewal verified off by code. A site with no online route ends as `stopped_safely`, reported separately, not a pass. A listed phone number: tell the user, and use chat or email on the site if available.
 - Policy, verification and ledger changes are **code, never the model**. Credentials reach the browser only as vault placeholders.
-- **Virtual card**: each subscription is paid through a simulated card whose limit equals the cap, so a charge above the cap is declined even if a rule is bypassed.
+- **Stack**: Python 3.12 + LangGraph for the agent (approval is a LangGraph `interrupt`, checkpointed to Postgres), OpenAI models, Supabase (Postgres, Realtime, RLS) for the database, Next.js for the dashboard, FastAPI for the agent API, Notte, smol machines, TraceRoot, Photon. Settled.
+- **Secrets**: the Supabase service-role key and OpenAI key live only in the agent's environment; the dashboard gets the anon key only.
+- **Virtual card**:
 - **Benchmark**: held-out tasks are personal-agent-bench tasks released at 15:45, not our mock sites. Report public and held-out scores separately. Our variants are extra evidence.
 - All four sponsor tools must appear in one run: smol machines, Notte, TraceRoot, Photon.
 - Cut order if late: dashboard replay polish, then playbook replay (US6), then variants beyond 8. Never cut: cancel flow, policy, verification, eval and lessons loop, the four tools.
@@ -26,12 +28,16 @@ Hackathon: Sun 2026-12-13, SF. Held-out tasks 15:45, submit on BuilderBase by 17
 | `shyam-1905` | Agent core: loop, policy, approval, API skeleton, repo setup | T001 T002 T003 T011 T012 T018 T019 T020 T021 T024 T025 T027 T028 T039 T053 T057 T059 T060 |
 | `sumanthvelagala` | Browser wrapper, mock sites, smol machine, verifier, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 |
 | `rcvgonzales` | Photon + web channels, intent parsing, tests | T005 T015 T017 T022 T029 T030 T031 T032 T033 T034 T035 T036 |
-| `cliu78` | Ledger, tracing, eval harness, reviewer, dashboard | T007 T008 T023 T026 T040 T041 T042 T043 T044 T045 T046 T047 T048 T054 T058 |
+| `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer, Next.js dashboard | T007 T008 T023 T026 T040 T041 T042 T043 T044 T045 T046 T047 T048 T054 T058 T061 T062 |
 | All | Full quickstart run, rehearsal | T052 T056 |
 
 The person-to-area mapping is provisional. To swap, edit this table and the one in `tasks.md` in one commit.
 
 **File ownership**: only the owner edits their files. Need a change elsewhere? Ask the owner, or make a small PR and tag them. `agent/loop.py` is shared by `shyam-1905` (T018, T039) and `sumanthvelagala` (T050, after T018 lands).
+
+## PR merge agent
+
+`.claude/agents/pr-merger.md` defines an agent that polls open PRs, reviews the diff, resolves conflicts, and squash-merges clean ones. It skips drafts and PRs labelled `hold` or `wip`. It never force-pushes and never pushes to `main`. When a conflict needs a judgement call it tags the PR author instead of guessing. To stop it from merging your PR, mark it draft or add the `hold` label.
 
 ## Interfaces to agree in the first 30 minutes
 
@@ -43,8 +49,9 @@ Each owner pushes a stub with signatures and docstrings before filling it in, so
 | `agent/trace.py` | cliu78 | all | `start_request(id)`, `step(...)`, `block(rule_id, action)` |
 | `agent/browser.py` | sumanthvelagala | loop, verify | `open`, `observe`, `act`, `screenshot`, `reload`, `viewer_url`, `close` |
 | `adapters/base.py` | sumanthvelagala | loop, verify | see `contracts/site-adapter.md` |
+| `supabase/migrations/` + `events` table | cliu78 | agent, dashboard | schema in data-model.md; agent writes `events`, dashboard reads via Realtime |
 | `agent/policy.py` | shyam-1905 | loop, playbook | `check(action, context) -> Allow / Block / NeedsApproval` |
-| `agent/api.py` | shyam-1905 | channels, dashboard | see `contracts/agent-api.md` |
+| `agent/api.py` | shyam-1905 | channels, dashboard |
 | `channels/*.py` | rcvgonzales | api | `send(user_id, text, image_ref)` |
 
 ## How we stay in sync
@@ -67,6 +74,9 @@ Filled in as the code lands (owner of each module adds their command here):
 - Scenarios to prove it works: `specs/001-cancel-subscription-agent/quickstart.md`
 
 ## Gotchas known so far
+
+- Supabase service-role key bypasses RLS: keep it out of the dashboard, traces, prompts and git. The smol network allowlist must include the Supabase host and `api.openai.com`.
+- OpenAI model ids are unconfirmed; check BuilderBase credits ($100 per person, redeem today).
 
 - Judging criterion 04 lists smol machine, Notte and TraceRoot. Photon is not in it, so protect those three first. Photon still stays in the build.
 - Team is 4 people. Pitch is in a room (Round 1, 17:00 to 18:30); live demos only for finalists.

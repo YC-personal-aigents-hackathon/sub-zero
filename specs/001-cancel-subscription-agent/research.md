@@ -23,9 +23,16 @@
 - **P5**: Vault placeholders are substituted by the browser wrapper. The model and traces only see the placeholder.
 - **Alternatives**: Prompt-only rules. Rejected: spec requires code enforcement.
 
+## R3b. Agent framework, database and secrets
+
+- **LangGraph**: `agent/loop.py` defines a `StateGraph` with nodes `parse_intent`, `observe`, `propose` (OpenAI), `policy` (plain code, no model), `execute` (Notte), `await_approval` (`interrupt`), `verify` (plain code). A conditional edge sends any `Block` or `NeedsApproval` result away from `execute`. Playbook replay is a second path into the same `policy` node. State is checkpointed with `PostgresSaver` on Supabase.
+- **Supabase**: schema in `supabase/migrations/`. Postgres enums for the status fields. RLS: anon key read-only on dashboard-visible tables; the agent uses the service-role key.
+- **Secrets**: the service-role key and OpenAI key exist only in the agent's environment inside the smol machine and never reach the dashboard, traces or prompts. The smol network allowlist adds the Supabase host and `api.openai.com`.
+- **Risk**: LangGraph tracing with TraceRoot is unverified (spike in T004). LangGraph adds a learning curve; keep the graph to the nodes above.
+
 ## R4. Approval and cancel-pending state
 
-- **Decision**: Approval is a row in SQLite bound to a request id and a scope (`final_cancel` or `offer:<id>`). Agent waits with no time limit (clarified). Ledger shows `cancel-pending`.
+- **Decision**: Approval is a row in Supabase Postgres bound to a request id and a scope (`final_cancel` or `offer:<id>`). The LangGraph run pauses on `interrupt()` and is checkpointed to Postgres, so it can resume after the browser session expires. Agent waits with no time limit (clarified). Ledger shows `cancel-pending`. Resume with `Command(resume=...)` when a yes/no arrives.
 - **Session expiry**: Waiting can outlast the 15-minute browser session, so on approval the agent opens a fresh session, replays or navigates to the confirm step, re-checks page state (and the offer price if relevant), then clicks.
 - **Alternative**: Keep the browser open while waiting. Rejected: free tier cap.
 
@@ -58,9 +65,9 @@
 
 ## R8. Dashboard
 
-- **Decision**: Static HTML/JS served by the agent API. Chat panel, ledger table, iframe for Notte `viewer_url`, replay list from stored MP4 URLs and trace links. Server-sent events for live status.
+- **Decision**: Next.js (App Router, TypeScript) app in `dashboard/`. Ledger, requests and an `events` table are read through Supabase Realtime with the anon key and read-only RLS. Chat and approvals go to the FastAPI agent API. Iframe for Notte `viewer_url`, replay list from stored MP4 URLs and trace links. This replaces server-sent events.
 - **Alternative**: React app. Rejected: no build step needed in 5 hours.
 
 ## R9. Models
 
-- **Decision**: Config values `MODEL_LOOP` and `MODEL_REVIEWER`. Defaults to a fast model for the loop and a stronger one for review, to be set after kickoff confirms available credits. The PRD's "GPT Luna" is unverified and not assumed.
+- **Decision**: OpenAI models via config values `MODEL_LOOP` and `MODEL_REVIEWER`: a fast model for the loop and a stronger one for review. Exact model ids are unverified and come from the BuilderBase OpenAI credits ($100 per person); confirm before T002. The PRD's "GPT Luna" is not assumed.

@@ -32,3 +32,9 @@ What: Reversed the guardrail decision. The cap is now a HARD limit: over-cap off
 Files: `AGENTS.md`, `specs/001-cancel-subscription-agent/{spec,research,data-model,tasks,quickstart}.md`, `contracts/agent-api.md`.
 Interface: intent set gains `update_cap` (T015, rcvgonzales). `agent/trace.py` no longer needs an `override(...)` helper.
 Gotchas: Earlier memory entries that say "guardrail" or "override" are superseded by this one.
+
+### 2026-12-13 | shyam-1905 | tech stack | DECISION
+What: Stack settled: Next.js dashboard, Supabase (Postgres, Realtime, RLS) replacing SQLite, LangGraph for the agent graph (approval via `interrupt` + Postgres checkpointer), OpenAI models. The `/events` SSE route is gone; the agent writes an `events` table and the dashboard subscribes via Realtime. New tasks T061 (Supabase project, cliu78), T062 (Next.js scaffold, cliu78).
+Files: `PRD.md`, `AGENTS.md`, `specs/001-cancel-subscription-agent/{plan,research,data-model,tasks}.md`, `contracts/agent-api.md`.
+Interface: `supabase/migrations/0001_init.sql` and the `events` table are the contract between agent and dashboard.
+Gotchas: Service-role key and OpenAI key only in the agent env. OpenAI model ids and LangGraph + TraceRoot tracing are unverified; spike in T004.

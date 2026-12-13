@@ -17,8 +17,8 @@ Response: `[ { id, service, monthly_price, cap, status, history[] } ]`
 ## GET /requests/{id}
 Response: state, outcome, receipt (if done), trace_url, recording_url.
 
-## GET /events (server-sent events)
-Events: `step`, `block`, `approval_requested`, `viewer_url`, `done`. Powers the dashboard live panel.
+## Live events (Supabase Realtime, not an HTTP endpoint)
+The agent inserts rows into the `events` table with type `step`, `block`, `approval_requested`, `viewer_url` or `done`. The dashboard subscribes through Supabase Realtime. There is no `/events` route.
 
 ## Outbound to channels
 `send(user_id, text, image_ref|null)`. Approval message: "Cancel IronGym? <summary>. Reply YES." For an over-cap offer there is no approval request; the agent says: "IronGym offers $30/mo, above your $20 cap, so I declined it. Say 'set cap to $35' if you want me to consider it."

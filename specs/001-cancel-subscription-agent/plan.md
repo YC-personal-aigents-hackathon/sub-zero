@@ -10,11 +10,11 @@ A chat-driven agent cancels a subscription on a mock merchant site. One agent AP
 
 ## Technical Context
 
-**Language/Version**: Python 3.12 (agent, API, eval, reviewer); plain HTML/JS for dashboard and mock sites
+**Language/Version**: Python 3.12 (agent, API, eval, reviewer); TypeScript with Next.js (App Router) for the dashboard; plain HTML for mock sites
 
-**Primary Dependencies**: FastAPI + uvicorn (agent API, mock sites, dashboard); Notte SDK (session + `act`/`execute`, vault, viewer, recordings); TraceRoot SDK (spans, eval runs); Photon SDK/webhook for iMessage; smol machines CLI/SDK for the isolated runtime; an LLM client behind `MODEL_LOOP` / `MODEL_REVIEWER` config. Exact SDK names/versions are unverified and confirmed in Phase 0 task T0 (see research.md R1).
+**Primary Dependencies**: LangGraph (agent graph, `interrupt` for approval, Postgres checkpointer); OpenAI models via `langchain-openai` / `openai` behind `MODEL_LOOP` / `MODEL_REVIEWER`; FastAPI + uvicorn (agent API, mock sites); Supabase (Postgres, Realtime, Row Level Security) with `supabase-py` / `psycopg`; Next.js + `@supabase/supabase-js` (dashboard); Notte SDK (session + `act`/`execute`, vault, viewer, recordings); TraceRoot SDK (spans, eval runs); Photon SDK/webhook for iMessage; smol machines CLI/SDK for the isolated runtime. Exact SDK names/versions are unverified and confirmed in spike tasks T004, T005 (see research.md R1).
 
-**Storage**: SQLite file (ledger, cancel requests, approvals, receipts); JSON files for playbooks; `lessons.md` as a plain file
+**Storage**: Supabase Postgres (ledger, cancel requests, approvals, receipts, playbooks as `jsonb`, `events` table feeding the dashboard through Realtime, LangGraph checkpoints); `lessons.md` as a plain file. Schema lives in `supabase/migrations/`
 
 **Testing**: pytest. Unit tests for the policy layer and verifier; integration tests drive the agent against mock sites with a scripted fake model; eval harness is the end-to-end test
 
@@ -37,7 +37,7 @@ A chat-driven agent cancels a subscription on a mock merchant site. One agent AP
 | Policy checks are code, not prompt (FR-010..FR-016) | Pass: policy module is a pure function called before every browser action |
 | Ledger changes only after code verification (FR-007, FR-018) | Pass: verifier is separate from the model |
 | All four sponsor tools in one run (FR-023) | Pass: see Structure and research R1 |
-| Simplicity: no unrequested services | Pass: one API process, SQLite, no queue or auth service |
+| Simplicity: no unrequested services | Pass: one agent API process; Supabase is the only external datastore; no queue or separate auth service |
 
 Re-check after design: still passing. No complexity violations.
 
@@ -61,14 +61,14 @@ specs/001-cancel-subscription-agent/
 
 ```text
 agent/
-├── api.py               # FastAPI app: /chat, /approve, /ledger, /events
+├── api.py               # FastAPI app: /chat, /approve, /ledger, /requests/{id}
 ├── intent.py            # LLM intent parser
-├── loop.py              # LLM-driven browser loop
+├── loop.py              # LangGraph graph: observe -> propose -> policy -> execute, interrupt for approval
 ├── playbook.py          # save / replay with per-step checks
 ├── policy.py            # rules P1-P5, pure functions
 ├── approval.py          # pending approvals, cancel-pending state
 ├── verify.py            # post-condition check, receipt
-├── ledger.py            # SQLite access
+├── ledger.py            # Supabase Postgres access, VirtualCard
 ├── trace.py             # TraceRoot span helpers
 ├── browser.py           # Notte session wrapper
 └── lessons.md           # loaded on every run
@@ -82,7 +82,9 @@ mocksites/
 eval/
 ├── run_eval.py          # runs all variants, reports pass rate + avg steps
 └── reviewer.py          # failed traces -> lessons.md
-dashboard/               # chat panel, ledger, live viewer, replays
+dashboard/               # Next.js app: chat panel, ledger, live viewer, replays (Supabase Realtime)
+supabase/
+└── migrations/          # SQL schema, RLS policies, Realtime publication
 infra/
 └── smol/                # machine config (network mode, resources)
 tests/
@@ -91,7 +93,7 @@ tests/
 └── contract/            # agent API shape
 ```
 
-**Structure Decision**: Single Python repo with a web frontend folder. The agent runs inside the smol machine. Mock sites and dashboard run outside it. Channels are thin adapters over one agent API so FR-004 holds by construction.
+**Structure Decision**: Single Python repo for the agent, plus a Next.js app in `dashboard/` and SQL in `supabase/`. The agent runs inside the smol machine. Mock sites run outside it. Channels are thin adapters over one agent API so FR-004 holds by construction. The dashboard reads from Supabase (anon key, read-only RLS) and sends chat and approvals to the agent API.
 
 ## Complexity Tracking
 

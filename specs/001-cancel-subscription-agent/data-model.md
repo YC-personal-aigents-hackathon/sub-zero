@@ -1,6 +1,6 @@
 # Data Model
 
-Storage is SQLite (JSON for playbooks). Fields below are logical; types are indicative.
+Storage is Supabase Postgres (playbooks as `jsonb`). Status fields are Postgres enums. Add an `events` table (`request_id`, `type`, `payload`, `created_at`) that the agent writes and the dashboard subscribes to through Realtime. Fields below are logical; types are indicative.
 
 ## Subscription
 | Field | Notes |

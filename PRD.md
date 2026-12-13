@@ -48,7 +48,7 @@ Demo (about 3 minutes):
 - FR3a. The demo must show at least one full cancel where the approval is given through Photon.
 
 ### 5.2 Ledger
-- FR4. SQLite (or JSON) ledger: service, monthly price, cap, site adapter, status (active / cancel-pending / cancelled), history of actions.
+- FR4. Supabase (Postgres) ledger: service, monthly price, cap, site adapter, status (active / cancel-pending / cancelled), history of actions.
 - FR5. Status updates only after post-condition verification (see FR12).
 
 ### 5.3 Agent (hybrid)
@@ -88,7 +88,7 @@ Web chat ─┐
           ├─► Agent API (runs inside a smol machine)
 Photon ───┘     ├─ intent parser (LLM, MODEL_REVIEWER)
                 ├─ policy layer (code)
-                ├─ ledger (SQLite)
+├─ ledger (Supabase Postgres)
                 ├─ loop: LLM-driven, or playbook replay (MODEL_LOOP)
                 ├─ Notte session (act/observe, CDP) ──► mock sites (adapters)
                 └─ TraceRoot spans on every step and every block
@@ -99,7 +99,7 @@ Notes:
 - The browser is Notte's cloud browser. The agent process runs in the smol machine and connects over CDP. This composition is inferred from the docs, not an official reference.
 - smol cloud networking defaults to open. Set `network.mode` and `resources` explicitly.
 - Site adapters share one interface so real sites can be added later.
-- Models are config values (`MODEL_LOOP`, `MODEL_REVIEWER`). The exact models are an open item.
+- Stack: Python and LangGraph for the agent, OpenAI models, Supabase for the database, Next.js for the dashboard. Models are config values (`MODEL_LOOP`, `MODEL_REVIEWER`). The exact OpenAI model ids are an open item.
 
 ### Tool roles (all four required in the demo run)
 | Tool | Role in Subzero | Visible in demo as |
