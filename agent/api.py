@@ -258,10 +258,15 @@ class Service:
                     rows = [s for s in rows if s["service"].casefold() == parsed.service.casefold()]
                 reply = self.status_reply(rows, parsed.service)
             elif parsed.name == "deals":
-                mine = [r for r in self.store.rows("subscriptions", user_ref=body.user_id)
-                        if not parsed.service or r["service"].casefold() == parsed.service.casefold()]
-                one = mine[0] if len(mine) == 1 else None
-                reply = deals.find(body.text, parsed.service, one and one["monthly_price"], one and one["cap"])
+                subscriptions = self.store.rows("subscriptions", user_ref=body.user_id)
+                matches = [r for r in subscriptions if parsed.service and
+                           r["service"].casefold() == parsed.service.casefold()]
+                one = matches[0] if len(matches) == 1 else None
+                service = parsed.service
+                if not service and len(subscriptions) == 1:
+                    one = subscriptions[0]
+                    service = one["service"]
+                reply = deals.find(body.text, service, one and one["monthly_price"], one and one["cap"])
             elif parsed.name in {"cancel", "update_cap"}:
                 candidates = self.store.rows("subscriptions", user_ref=body.user_id)
                 candidates = [s for s in candidates if not parsed.service or s["service"].casefold() == parsed.service.casefold()]
