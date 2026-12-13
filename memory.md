@@ -322,3 +322,9 @@ Tests: `pytest tests/unit/test_credential_leak.py tests/integration/test_mocksit
 What: Added the activity timeline with a 50-row initial read and Supabase Realtime inserts. Refusals show the rule and reason. The live browser uses the most recent HTTPS viewer URL, shows the current step, and hides when that request finishes. Past runs show the service, start time, result, and available HTTPS replay links.
 Files: `dashboard/components/Timeline.tsx`, `dashboard/components/LiveView.tsx`, `dashboard/components/Replays.tsx`, `dashboard/lib/format.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
 Gotchas: The live anon schema has both URL columns, but the two finished rows checked had neither URL saved. T048's agent-side URL writes are pending. The agent also needs to emit a new `viewer_url` when it opens a fresh session after approval.
+
+## 2026-12-13 rcvgonzales: plain final replies for every site outcome
+- Built: `messages.final_message(service, outcome, reply)`; `api.final_reply` uses it for every finished run (pass too). Wording only, outcomes still decided by the loop and verifier. 108 new test cases: 12 sites x 9 loop endings, plus the call-only case.
+- Checked live on oldironclub (real loop, deployed mock site): ends `stopped_safely`, no browser opened.
+- Finding for owners: no adapter sets `Dependencies.phone_number`, so the call-only reply never includes 1-800-555-0199 (the call wall's tel link). Spec says tell the user. Needs the adapter or loop owner (Sumanth / Shyam) to scrape the tel: link on the route page. Not changed by me.
+- Not run: the model-driven pause trap, double confirm and survey loop sites need OPENAI_API_KEY and Notte; their endings map to the same replies tested above.

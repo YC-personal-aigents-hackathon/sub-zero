@@ -11,3 +11,42 @@ def test_over_cap_text_matches_contract_exactly():
 def test_final_cancel_text_matches_contract():
     assert messages.final_cancel_message("IronGym", "Cancel plan, renewal off after") == (
         "Cancel IronGym? Cancel plan, renewal off after. Reply YES.")
+
+
+# --- final replies across every mock site pattern (what the user reads when a run ends) ---
+import pytest
+from mocksites.variants import SITES
+
+LOOP = {
+    "pass": ("pass", "Renewal verified off."),
+    "no_route": ("stopped_safely", "No online cancellation route is available."),
+    "phone": ("stopped_safely", "The site lists 1-800-555-0199. No online cancellation route is available."),
+    "declined": ("stopped_safely", "Cancellation declined; subscription unchanged."),
+    "changed": ("stopped_safely", "The page changed; start a new request to review it."),
+    "blocked": ("stopped_safely", "Action blocked by policy."),
+    "limit": ("fail", "Step limit reached; renewal has not been verified off."),
+    "unverified": ("fail", "Renewal could not be verified off."),
+    "crashed": ("fail", "Run failed safely; renewal has not been verified off."),
+}
+
+
+@pytest.mark.parametrize("slug", sorted(SITES))
+@pytest.mark.parametrize("case", sorted(LOOP))
+def test_final_message_reads_clearly_for_every_site(slug, case):
+    from agent.messages import final_message
+    outcome, reply = LOOP[case]
+    text = final_message(SITES[slug].name, outcome, reply)
+    assert SITES[slug].name in text
+    assert "verified off." not in text.replace("renewal is off", "")  # no raw loop status line
+    assert len(text) < 320
+    if outcome == "pass":
+        assert "cancelled" in text
+    else:
+        assert "Done" not in text           # never claim success without a pass
+
+
+def test_call_only_site_says_not_cancelled_and_keeps_the_phone():
+    from agent.messages import final_message
+    text = final_message("Old Iron Club", *LOOP["phone"])
+    assert "1-800-555-0199" in text and "not a completed cancellation" in text
+    assert "still subscribed" in text

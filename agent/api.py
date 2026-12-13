@@ -135,11 +135,21 @@ class Service:
         subscription = self.one("subscriptions", id=request["subscription_id"])
         return messages.over_cap_message(subscription["service"], blocks[-1]["action"]["amount"], subscription["cap"])
 
+    def final_reply(self, request_id, result, reply):
+        """Plain-language wording for a finished run; leaves in-progress replies alone."""
+        if result.get("state") != "done" and not result.get("outcome"):
+            return reply
+        request = self.one("cancel_requests", id=request_id)
+        subscription = self.one("subscriptions", id=request["subscription_id"]) if request else None
+        service = (subscription or {}).get("service") or "your subscription"
+        return messages.final_message(service, result.get("outcome"), reply)
+
     def response(self, request_id, result):
         pending = self.pending(request_id)
         reply = pending["summary"] if pending else result.get("reply", "Cancellation is running.")
-        if not pending and result.get("outcome") != "pass":
-            reply = self.over_cap_reply(request_id) or reply
+        if not pending:
+            over = None if result.get("outcome") == "pass" else self.over_cap_reply(request_id)
+            reply = over or self.final_reply(request_id, result, reply)
         return {"reply": reply, "request_id": request_id, "pending_approval": pending}
 
     def approve(self, approval_id, decision, channel):
