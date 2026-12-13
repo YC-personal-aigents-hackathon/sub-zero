@@ -64,4 +64,5 @@ def test_photon_sends_the_screenshot_link_with_the_approval():
     chat_fn = lambda c, u, t: {"reply": "Cancel IronGym? Reply YES.",
                                "pending_approval": {"screenshot_ref": "https://agent.test/screenshots/ab.jpg"}}
     photon.handle_inbound(msg, chat_fn=chat_fn, send_fn=lambda u, t: sent.append(t))
+    assert "Working on it" in sent[0]
     assert "Reply YES." in sent[-1] and "https://agent.test/screenshots/ab.jpg" in sent[-1]
