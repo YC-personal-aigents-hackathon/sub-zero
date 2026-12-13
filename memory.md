@@ -78,3 +78,9 @@ What: Ran `npx -y traceroot-cli@0.10.0 setup --project 81a34196-e79d-4f35-987b-b
 Files: `agent/trace.py`, `agent/api.py`, `.env.example`, `.claude/skills/traceroot-instrument-repo/`.
 Needs: Each teammate gets the TraceRoot key privately and sets `TRACEROOT_API_KEY` and `TRACEROOT_HOST_URL=https://app.traceroot.ai` in `.env`. Load `.env` with `load_dotenv()` before use. Run tests with `TRACEROOT_ENABLED=false`.
 Gotchas: `.traceroot/` is self-gitignored (holds the key). Still to do: Photon project, then wrap `/chat` in an outer `@observe` span once it exists.
+
+### 2026-12-13 | rcvgonzales | T005 | DONE
+What: Photon round trip proven live on WhatsApp (in via Socket.IO, stub reply delivered). iMessage inbound also works on the shared line; a threaded iMessage reply failed (502), unthreaded dispatched. Findings in `research.md` R2.
+Files: `channels/photon_spike.py`, `research.md`, `tasks.md`.
+Interface: Send with `projects.send_message(spaceId=message.space.id, senderId=message.receivedBy.id, content={type:"text",format:"plain",text})`, header `idempotency-key`, no `parentMessageId`. Env: `PHOTON_API_KEY`, `PHOTON_PROJECT_ID`.
+Gotchas: Attachments untested. SDK `projects.get` breaks; use `list_messages`. Delivery failure shows only in the sent message's `status`/`failure`.
