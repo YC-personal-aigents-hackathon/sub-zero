@@ -76,12 +76,15 @@ Installed on the lead's machine already: `notte` 0.0.96, `smolvm` 1.41.1, `trace
 | Primitive | `npx primitive --help` (optional; email-only variant and email routes) | Redeem $500 on BuilderBase Resources |
 | OpenAI | nothing to install | Redeem the $100 link on BuilderBase today; set `OPENAI_API_KEY` |
 
-MCP servers (add per machine, then `/mcp` to sign in; they use browser login, no keys in the repo):
+MCP servers (add per machine, then `/mcp` to sign in; they use browser login, no keys in the repo). `photon` is Photon's account MCP (OAuth, can change your project); `photon-docs` and `primitive-docs` are read-only docs; `smolmachines` is a local stdio server that creates microVMs on your machine:
 
 ```text
 claude mcp add --transport http notte https://api.notte.cc/mcp
 claude mcp add --transport http traceroot https://mcp.traceroot.ai/mcp
 claude mcp add --transport http primitive-docs https://www.primitive.dev/mcp/docs
+claude mcp add photon --transport http https://mcp.photon.codes/mcp
+claude mcp add photon-docs --transport http https://photon.codes/docs/beta/mcp
+claude mcp add smolmachines -e SMOL_TARGET=local -- npx -y smolmachines-mcp
 ```
 
 The Supabase MCP is for the schema owner (`cliu78`) and the lead; ask for the project URL.
