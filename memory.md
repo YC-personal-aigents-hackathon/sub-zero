@@ -101,3 +101,9 @@ Gotchas: Outbox is in memory (demo scale), lost on restart.
 What: `channels.photon.send` now sends the text, then tries the image as a real attachment (upload + attachment send); if refused it sends a "Screenshot: <ref>" link. Live: WhatsApp refuses attachments (422 UNSUPPORTED_CONTENT), fallback verified delivered. iMessage attachment not tested.
 Files: `channels/photon.py`, `tests/unit/test_channels.py` (34 tests), `research.md` R2.
 Gotchas: For the fallback to be useful, `image_ref` should be a public URL (e.g. the dashboard screenshot link), not a local path. A local path works for the attachment attempt only. Logs now carry metadata only (P5).
+
+### 2026-12-13 | rcvgonzales | T033 | CHANGED
+What: Web chat no longer trusts a client-sent user ID (review by shyam-1905). `POST /web/session` returns an opaque token; `/web/chat` and `GET /web/messages` need `Authorization: Bearer <token>` and derive the user ID server-side. Routes: `/web/chat {text}`, `/web/messages?after=`. Photon: a failed reply send no longer stops the listener or reruns the agent; replies are parked and resent by `retry_pending`.
+Files: `channels/web.py`, `channels/photon.py`, `tests/unit/test_channels.py`, `uv.lock`.
+Interface: cliu78: dashboard chat calls `/web/session` once, keeps the token, polls `/web/messages`. shyam-1905: use the `user_id` that `/chat` receives (server-derived) when calling `channels.web.send`.
+Gotchas: Sessions and outbox are in memory (lost on restart). Personal WhatsApp is not released by Photon, so attachments fail there; images work only on the iMessage line.

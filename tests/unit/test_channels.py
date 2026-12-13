@@ -18,7 +18,7 @@ def msg(i="m1", text="Cancel IronGym", handle="+15551230000", platform="imessage
 @pytest.fixture(autouse=True)
 def reset():
     photon._routes.clear(); photon._seen.clear()
-    web._outbox.clear()
+    web._outbox.clear(); web._sessions.clear(); photon._pending.clear()
 
 
 def test_parse_inbound_accepts_human_text_only():
@@ -97,41 +97,81 @@ def test_send_key_is_stable_for_retries():
 # --- web adapter ---
 
 @pytest.fixture
-def client(monkeypatch):
+def client():
     app = FastAPI(); app.include_router(web.router)
     return TestClient(app)
 
 
-def test_web_chat_forwards_with_web_channel(client, monkeypatch):
+def login(client):
+    tok = client.post("/web/session").json()["token"]
+    return {"Authorization": f"Bearer {tok}"}
+
+
+def uid(h):
+    return web.user_for(h["Authorization"])
+
+
+def test_session_required(client):
+    assert client.post("/web/chat", json={"text": "hi"}).status_code == 401
+    assert client.get("/web/messages").status_code == 401
+    bad = {"Authorization": "Bearer nope"}
+    assert client.post("/web/chat", json={"text": "hi"}, headers=bad).status_code == 401
+    assert client.get("/web/messages", headers=bad).status_code == 401
+
+
+def test_web_chat_uses_server_side_user_id_never_client_supplied(client, monkeypatch):
     seen = []
-    monkeypatch.setattr(web, "chat_fn", lambda c, u, t: seen.append((c, u, t)) or {"reply": "ok", "request_id": None, "pending_approval": None})
-    r = client.post("/web/chat", json={"user_id": "u1", "text": "status"})
-    assert r.status_code == 200 and r.json()["reply"] == "ok"
-    assert seen == [("web", "u1", "status")]
+    monkeypatch.setattr(web, "chat_fn", lambda c, u, t: seen.append((c, u, t)) or {"reply": "ok"})
+    h = login(client)
+    # a hostile client tries to act as someone else
+    r = client.post("/web/chat", json={"text": "cancel IronGym", "user_id": "victim"}, headers=h)
+    assert r.status_code == 200
+    assert seen == [("web", uid(h), "cancel IronGym")] and uid(h) != "victim"
 
 
 def test_web_chat_validates_and_maps_agent_failure(client, monkeypatch):
-    assert client.post("/web/chat", json={"user_id": "u1", "text": "  "}).status_code == 400
-    assert client.post("/web/chat", json={"text": "hi"}).status_code == 422
+    h = login(client)
+    assert client.post("/web/chat", json={"text": "  "}, headers=h).status_code == 400
+    assert client.post("/web/chat", json={}, headers=h).status_code == 422
     def boom(*a): raise RuntimeError
     monkeypatch.setattr(web, "chat_fn", boom)
-    assert client.post("/web/chat", json={"user_id": "u1", "text": "hi"}).status_code == 502
+    assert client.post("/web/chat", json={"text": "hi"}, headers=h).status_code == 502
 
 
-def test_web_outbox_polling(client):
-    web.send("u1", "Cancel IronGym? Reply YES.", "http://shot")
-    web.send("u2", "other")
-    web.send("u1", "Receipt")
-    got = client.get("/web/messages/u1").json()
+def test_outbox_is_isolated_per_session(client):
+    a, b = login(client), login(client)
+    web.send(uid(a), "Cancel IronGym? Reply YES.", "http://shot")
+    web.send(uid(b), "other user's receipt")
+    web.send(uid(a), "Receipt")
+    got = client.get("/web/messages", headers=a).json()
     assert [m["text"] for m in got] == ["Cancel IronGym? Reply YES.", "Receipt"]
     assert got[0]["image_ref"] == "http://shot"
-    assert [m["text"] for m in client.get(f"/web/messages/u1?after={got[0]['id']}").json()] == ["Receipt"]
-    assert client.get("/web/messages/nobody").json() == []
+    assert [m["text"] for m in client.get(f"/web/messages?after={got[0]['id']}", headers=a).json()] == ["Receipt"]
+    assert [m["text"] for m in client.get("/web/messages", headers=b).json()] == ["other user's receipt"]
+
+
+def test_failed_send_does_not_raise_or_rerun_agent_and_retry_only_resends():
+    runs, sent = [], []
+    state = {"fail": True}
+    def flaky(u, t):
+        if state["fail"]: raise ConnectionError("photon down")
+        sent.append((u, t))
+    out = photon.handle_inbound(msg("m9"), chat_fn=lambda *a: runs.append(1) or {"reply": "Cancelled"}, send_fn=flaky)
+    assert out == "Cancelled" and runs == [1] and len(photon._pending) == 1
+    # redelivery of the same event must not rerun the agent
+    photon.handle_inbound(msg("m9"), chat_fn=lambda *a: runs.append(1) or {"reply": "x"}, send_fn=flaky)
+    assert runs == [1]
+    assert photon.retry_pending(flaky) == 1          # still failing, stays parked
+    state["fail"] = False
+    assert photon.retry_pending(flaky) == 0          # delivered
+    assert sent == [("+15551230000", "Cancelled")] and runs == [1]
 
 
 def test_adapters_never_log_message_content(capsys):
     secret = "my password is hunter2-SECRET"
     photon.handle_inbound(msg(text=secret), chat_fn=lambda *a: {"reply": "echo " + secret}, send_fn=lambda *a: None)
     web.send("u", secret)
+    def boom(u, t): raise RuntimeError("down")
+    photon.handle_inbound(msg("m2", text=secret), chat_fn=lambda *a: {"reply": "echo " + secret}, send_fn=boom)
     out = capsys.readouterr()
     assert "hunter2" not in out.out + out.err

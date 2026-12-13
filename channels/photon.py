@@ -38,6 +38,9 @@ class Inbound:
 # handle -> (space_id, sender_id), learned from inbound messages
 _routes: dict[str, tuple[str, str]] = {}
 _seen: set[str] = set()
+# Replies the agent already produced but we failed to deliver: message_id -> (user_id, reply).
+# Retrying these only resends text; it never reruns the agent (no duplicate cancel actions).
+_pending: dict[str, tuple[str, str]] = {}
 
 
 def parse_inbound(message: dict) -> Optional[Inbound]:
@@ -203,8 +206,10 @@ def handle_inbound(
     chat_fn: Callable[[str, str, str], dict] = post_chat,
     send_fn: Callable[[str, str], None] = send,
 ) -> Optional[str]:
-    """Process one Photon message. Returns the reply text sent, or None if ignored.
-    Never raises: an agent error becomes a short apology so the user is not left hanging."""
+    """Process one Photon message. Returns the reply text, or None if ignored.
+
+    Never raises. The agent runs at most once per message: if delivery of the reply fails, the
+    reply is parked in `_pending` and `retry_pending` resends it later."""
     inbound = parse_inbound(message)
     if inbound is None or inbound.message_id in _seen:
         return None
@@ -215,8 +220,22 @@ def handle_inbound(
     except Exception:
         reply = "Sorry, I hit an error and could not process that. Please try again."
     if reply:
-        send_fn(inbound.user_id, reply)
+        try:
+            send_fn(inbound.user_id, reply)
+        except Exception:
+            _pending[inbound.message_id] = (inbound.user_id, reply)
     return reply or None
+
+
+def retry_pending(send_fn: Callable[[str, str], None] = send) -> int:
+    """Resend parked replies. Returns how many are still undelivered."""
+    for mid, (user_id, reply) in list(_pending.items()):
+        try:
+            send_fn(user_id, reply)
+            del _pending[mid]
+        except Exception:
+            pass
+    return len(_pending)
 
 
 async def listen() -> None:
@@ -264,8 +283,16 @@ async def listen() -> None:
     )
     try:
         while True:
-            msg = await queue.get()
-            await asyncio.to_thread(handle_inbound, msg)  # blocking HTTP, keep the loop free
+            try:
+                msg = await asyncio.wait_for(queue.get(), timeout=10)
+            except asyncio.TimeoutError:
+                if _pending:
+                    await asyncio.to_thread(retry_pending)
+                continue
+            try:
+                await asyncio.to_thread(handle_inbound, msg)  # blocking HTTP, keep the loop free
+            except Exception:
+                pass  # one bad message must never stop the listener
     finally:
         await sio.disconnect()
 

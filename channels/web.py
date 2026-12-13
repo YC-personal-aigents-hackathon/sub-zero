@@ -3,21 +3,30 @@
 Same payload shape as /chat with `channel="web"`. Mount `router` in agent/api.py:
     from channels.web import router as web_router; app.include_router(web_router)
 
-  POST /web/chat            {user_id, text} -> {reply, request_id, pending_approval}
-  GET  /web/messages/{uid}  ?after=<id>     -> messages the agent sent this user (approval
-                            requests, receipts) since `after`; the page polls this.
+The user ID is NEVER taken from the client. A browser first calls `POST /web/session`, which
+creates a server-side user ID and returns an unguessable session token. Every other route
+needs `Authorization: Bearer <token>` and derives the user ID from it, so one visitor cannot
+read or act on another's cancellations, approvals, receipts or screenshots.
 
-`send(user_id, text, image_ref)` is the outbound contract, same as channels/photon.py.
+  POST /web/session         -> {token}                      (no body)
+  POST /web/chat            {text} -> {reply, request_id, pending_approval}
+  GET  /web/messages        ?after=<id> -> messages the agent sent this session (approval
+                            requests, receipts); the page polls this.
+
+`send(user_id, text, image_ref)` is the outbound contract (same as channels/photon.py); the
+agent API calls it with the server-side user ID it got from `/chat`.
 """
 
 from __future__ import annotations
 
 import os
+import secrets
 import threading
+import uuid
 from collections import defaultdict
 from typing import Callable, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 
 CHANNEL = "web"
@@ -53,21 +62,47 @@ def _post_chat(channel: str, user_id: str, text: str) -> dict:
 chat_fn: Callable[[str, str, str], dict] = _post_chat
 
 
+_sessions: dict[str, str] = {}  # token -> user_id (server-generated)
+
+
+def new_session() -> tuple[str, str]:
+    token, user_id = secrets.token_urlsafe(32), f"web-{uuid.uuid4().hex}"
+    with _lock:
+        _sessions[token] = user_id
+    return token, user_id
+
+
+def user_for(authorization: Optional[str]) -> str:
+    """Resolve `Authorization: Bearer <token>` to a user ID or raise 401."""
+    scheme, _, token = (authorization or "").partition(" ")
+    with _lock:
+        user_id = _sessions.get(token) if scheme.lower() == "bearer" else None
+    if not user_id:
+        raise HTTPException(status_code=401, detail="missing or invalid session")
+    return user_id
+
+
 class ChatIn(BaseModel):
-    user_id: str
     text: str
 
 
+@router.post("/session")
+def web_session() -> dict:
+    token, _ = new_session()
+    return {"token": token}
+
+
 @router.post("/chat")
-def web_chat(body: ChatIn) -> dict:
-    if not body.user_id.strip() or not body.text.strip():
-        raise HTTPException(status_code=400, detail="user_id and text are required")
+def web_chat(body: ChatIn, authorization: Optional[str] = Header(default=None)) -> dict:
+    user_id = user_for(authorization)
+    if not body.text.strip():
+        raise HTTPException(status_code=400, detail="text is required")
     try:
-        return chat_fn(CHANNEL, body.user_id, body.text)
+        return chat_fn(CHANNEL, user_id, body.text)
     except Exception:
         raise HTTPException(status_code=502, detail="agent unavailable")
 
 
-@router.get("/messages/{user_id}")
-def web_messages(user_id: str, after: int = 0) -> list[dict]:
-    return messages_since(user_id, after)
+@router.get("/messages")
+def web_messages(after: int = 0, authorization: Optional[str] = Header(default=None)) -> list[dict]:
+    return messages_since(user_for(authorization), after)
