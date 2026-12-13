@@ -284,3 +284,7 @@ Files: `tests/README.md`.
 What: Added `agent/runtime.py` (adapter + Notte cloud browser + OpenAI `MODEL_LOOP` + Postgres checkpointer) and ran the first live end-to-end cancel against https://subzero-mocksites.onrender.com/irongym/: `/chat` "Cancel IronGym" reached a P3 approval after 7 steps, "yes" opened a fresh session, clicked, and verification passed (`renewal-state = renewal: off`), ledger `cancelled`, receipt written. One earlier attempt ended `stopped_safely` ("page changed") after approval; a re-run passed, so it looked transient (mock site state), not reproduced.
 Run: `uv run uvicorn agent.runtime:app --port 8010` (needs .env: OPENAI, NOTTE, SUPABASE_*, SUPABASE_DB_URL, MOCKSITE_URL, VAULT_EMAIL, VAULT_PASSWORD). Seed a row: user_ref `demo-user`, service `IronGym`, price 40, cap 20, site_domain = mock host, adapter `irongym`.
 Gotchas: approval text shows the model's raw instruction ("click B2") instead of plain wording; the agent took 7 steps with repeats (lessons/prompt tuning). The policy treats "Cancel membership" (first step) as confirm_cancel only at the last step.
+
+### 2026-12-13 | rcvgonzales | T031 | CHANGED
+What: The Photon listener stores the cursor and retry replies atomically in `.photon_cursor` (or `PHOTON_CURSOR_FILE`). Failed outbound replies survive process restarts and retry without invoking the agent again; persisted reply files are private to the user.
+Files: `channels/photon.py`, `tests/unit/test_channels.py`, `.gitignore`.

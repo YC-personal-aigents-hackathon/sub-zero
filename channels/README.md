@@ -20,6 +20,7 @@ Each in its own terminal, from the repo root, with `.env` filled in (`uv run pyt
 
 Photon notes:
 - The agent can only message someone who has messaged it first. Text the Photon line once before any approval request is expected.
+- The listener stores its event cursor and any replies waiting for delivery in `.photon_cursor` (override with `PHOTON_CURSOR_FILE`). Persist that file across restarts; it contains reply text and is created with owner-only permissions.
 - The iMessage line needs your sender number or Apple ID email added under the project's iMessage page in the Photon dashboard (`app.beta.photon.codes`). Personal WhatsApp is unreleased at Photon: text works, attachments do not.
 - Screenshots go out as a link in the text. Pass a public URL as `image_ref`.
 - Replies are never threaded (threaded iMessage replies failed in testing).
