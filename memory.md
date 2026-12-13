@@ -79,6 +79,39 @@ Files: `agent/trace.py`, `agent/api.py`, `.env.example`, `.claude/skills/tracero
 Needs: Each teammate gets the TraceRoot key privately and sets `TRACEROOT_API_KEY` and `TRACEROOT_HOST_URL=https://app.traceroot.ai` in `.env`. Load `.env` with `load_dotenv()` before use. Run tests with `TRACEROOT_ENABLED=false`.
 Gotchas: `.traceroot/` is self-gitignored (holds the key). Still to do: Photon project, then wrap `/chat` in an outer `@observe` span once it exists.
 
+### 2026-12-13 | rcvgonzales | T005 | DONE
+What: Photon round trip proven live on WhatsApp (in via Socket.IO, stub reply delivered). iMessage inbound also works on the shared line; a threaded iMessage reply failed (502), unthreaded dispatched. Findings in `research.md` R2.
+Files: `channels/photon_spike.py`, `research.md`, `tasks.md`.
+Interface: Send with `projects.send_message(spaceId=message.space.id, senderId=message.receivedBy.id, content={type:"text",format:"plain",text})`, header `idempotency-key`, no `parentMessageId`. Env: `PHOTON_API_KEY`, `PHOTON_PROJECT_ID`.
+Gotchas: Attachments untested. SDK `projects.get` breaks; use `list_messages`. Delivery failure shows only in the sent message's `status`/`failure`.
+
+### 2026-12-13 | rcvgonzales | T031 | DONE
+What: `channels/photon.py`: Socket.IO inbound -> `POST {AGENT_API_URL}/chat` (channel `imessage`, also used for WhatsApp) -> reply sent back; `send(user_id, text, image_ref)` for the API to call. Image goes out as a "Screenshot: <url>" link (attachments untested). Run: `python -m channels.photon`.
+Files: `channels/photon.py`, `tests/unit/test_channels.py`, `pyproject.toml` (added python-dotenv, python-socketio[asyncio_client], aiohttp, httpx).
+Interface: `send(user_id, text, image_ref=None)`; `user_id` = the sender's handle and must have messaged us before (raises `LookupError` otherwise). shyam-1905: call `channels.photon.send(...)` for approval requests when `Approval.channel == "imessage"`.
+Gotchas: Cursor is in memory, so a restart skips messages sent while down. Not yet run against the real /chat (T012 still stubs).
+
+### 2026-12-13 | rcvgonzales | T033 | DONE
+What: `channels/web.py`: `POST /web/chat {user_id,text}` forwards with `channel="web"`; `GET /web/messages/{user_id}?after=` returns agent-initiated messages (approval requests, receipts) for the page to poll; `send(user_id, text, image_ref)` is the outbound.
+Files: `channels/web.py`, `tests/unit/test_channels.py`.
+Interface: shyam-1905: `app.include_router(channels.web.router)` in `agent/api.py`; optionally set `channels.web.chat_fn` to the in-process chat handler to avoid the loopback HTTP call. cliu78: the dashboard chat polls `/web/messages/{user_id}`.
+Gotchas: Outbox is in memory (demo scale), lost on restart.
+
+### 2026-12-13 | rcvgonzales | T031 | CHANGED
+What: `channels.photon.send` now sends the text, then tries the image as a real attachment (upload + attachment send); if refused it sends a "Screenshot: <ref>" link. Live: WhatsApp refuses attachments (422 UNSUPPORTED_CONTENT), fallback verified delivered. iMessage attachment not tested.
+Files: `channels/photon.py`, `tests/unit/test_channels.py` (34 tests), `research.md` R2.
+Gotchas: For the fallback to be useful, `image_ref` should be a public URL (e.g. the dashboard screenshot link), not a local path. A local path works for the attachment attempt only. Logs now carry metadata only (P5).
+
+### 2026-12-13 | rcvgonzales | T033 | CHANGED
+What: Web chat no longer trusts a client-sent user ID (review by shyam-1905). `POST /web/session` returns an opaque token; `/web/chat` and `GET /web/messages` need `Authorization: Bearer <token>` and derive the user ID server-side. Routes: `/web/chat {text}`, `/web/messages?after=`. Photon: a failed reply send no longer stops the listener or reruns the agent; replies are parked and resent by `retry_pending`.
+Files: `channels/web.py`, `channels/photon.py`, `tests/unit/test_channels.py`, `uv.lock`.
+Interface: cliu78: dashboard chat calls `/web/session` once, keeps the token, polls `/web/messages`. shyam-1905: use the `user_id` that `/chat` receives (server-derived) when calling `channels.web.send`.
+Gotchas: Sessions and outbox are in memory (lost on restart). Personal WhatsApp is not released by Photon, so attachments fail there; images work only on the iMessage line.
+
+### 2026-12-13 | rcvgonzales | T031 | CHANGED
+What: Image attachment sent to the iMessage line (teammate's number, with their OK): upload + attachment send accepted by Photon, status `dispatched`, no failure. Visual confirmation on the phone still pending.
+Files: `research.md` R2.
+Gotchas: rcvgonzales cannot use their own iMessage (Apple ID issue), so iMessage tests go through a teammate's number.
 ### 2026-12-13 13:16 | shyam-1905 | T001 | DONE
 What: Verified every directory in plan.md and existing Python package initializers. Added tracked placeholders for the dashboard, seen/held-out mock variants, and integration/contract tests. Static fixture and empty test directories do not need Python initializers.
 Files: dashboard/.gitkeep, mocksites/variants/{seen,heldout}/.gitkeep, tests/{integration,contract}/.gitkeep, specs/001-cancel-subscription-agent/tasks.md.
