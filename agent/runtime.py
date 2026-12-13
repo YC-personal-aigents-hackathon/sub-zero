@@ -14,7 +14,7 @@ from psycopg.rows import dict_row
 load_dotenv()
 
 from adapters import base, irongym, mockgyms  # noqa: E402,F401  (importing registers the adapters: IronGym + every mock variant)
-from agent import config, loop  # noqa: E402
+from agent import config, loop, playbook  # noqa: E402
 from agent.api import Service, create_app  # noqa: E402
 from agent.channels_setup import mount_channels  # noqa: E402
 
@@ -31,7 +31,9 @@ def make_service() -> Service:
     conn = psycopg.connect(config.get("SUPABASE_DB_URL"), autocommit=True, prepare_threshold=0, row_factory=dict_row)
     saver = PostgresSaver(conn)
     saver.setup()
-    return Service(dependency_factory=dependency_factory, checkpointer=saver)
+    # Playbooks (US6): replay a verified route on a repeat cancel, save one after each verified pass.
+    # PLAYBOOK_STORE=supabase keeps them in the `playbooks` table (survives restarts); default is a local dir.
+    return Service(dependency_factory=dependency_factory, checkpointer=saver, playbooks=playbook.default_store())
 
 
 service = make_service()
