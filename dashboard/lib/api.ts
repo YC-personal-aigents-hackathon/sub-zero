@@ -15,3 +15,6 @@ export const decide = (approval_id: string, decision: "approved" | "declined") =
   call<ChatReply>("/approve", { method: "POST", body: JSON.stringify({ approval_id, decision, channel: "web" }) });
 export const getLedger = () => call<Subscription[]>("/ledger");
 export const getRequest = (id: string) => call<RequestView>(`/requests/${id}`);
+
+export const sendCapChange = (text: string, userId = USER_ID) =>
+  call<ChatReply>("/chat", { method: "POST", body: JSON.stringify({ channel: "web", user_id: userId, text }) });

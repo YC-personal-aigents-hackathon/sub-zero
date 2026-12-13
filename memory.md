@@ -346,6 +346,12 @@ What: Added the activity timeline with a 50-row initial read and Supabase Realti
 Files: `dashboard/components/Timeline.tsx`, `dashboard/components/LiveView.tsx`, `dashboard/components/Replays.tsx`, `dashboard/lib/format.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
 Gotchas: The live anon schema has both URL columns, but the two finished rows checked had neither URL saved. T048's agent-side URL writes are pending. The agent also needs to emit a new `viewer_url` when it opens a fresh session after approval.
 
+### 2026-12-13 | shyam-1905 | T045, T066 | DONE
+What: Web chat keeps the conversation in the browser tab, shows progress while the agent works, and shares pending approvals and decision replies with the approval panel. The panel uses the ledger for pricing and cap, shows a screenshot when available, and asks for a typed amount before sending a cap change.
+Files: `dashboard/components/ChatPanel.tsx`, `dashboard/components/ApprovalCard.tsx`, `dashboard/lib/pending.ts`, `dashboard/lib/api.ts`.
+Tests: Dashboard build and lint passed. Browser fixtures covered Enter, reload, web approval, a Photon approval with its own ledger row, and an over-cap reply. The anon approval read succeeded against Supabase.
+Gotchas: The initial migration publishes events and cancel requests, so the approval panel also refreshes from those signals. Both components fit at 360px. The surrounding dashboard scaffold still needs its mobile layout.
+
 ### 2026-12-13 | shyam-1905 | T046 | DONE
 What: The dashboard lists tracked subscriptions from GET /ledger with a monthly price bar, a hard-cap tick, and the exact amount over the cap. Native disclosures show up to eight recent policy decisions per subscription. The list reloads on subscription changes and window focus, with retry and empty states.
 Files: `dashboard/components/LedgerTable.tsx`, `dashboard/lib/realtime.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
