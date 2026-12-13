@@ -1,9 +1,14 @@
 """FastAPI skeleton (owner: shyam-1905). Contract: specs/001-cancel-subscription-agent/contracts/agent-api.md"""
 from fastapi import FastAPI
 
-from agent import config
+from agent import config, trace
 
 app = FastAPI(title="subzero-agent")
+
+
+@app.on_event("startup")
+def _startup():
+    trace.init()
 
 
 @app.get("/health")

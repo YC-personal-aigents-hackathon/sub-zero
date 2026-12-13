@@ -1,6 +1,6 @@
 """TraceRoot helpers (owner: cliu78). Every policy block must show in the trace."""
 import traceroot
-from traceroot import observe
+from traceroot import Integration, observe
 
 _ready = False
 
@@ -8,7 +8,8 @@ _ready = False
 def init() -> None:
     global _ready
     if not _ready:
-        traceroot.initialize()  # reads TRACEROOT_API_KEY from env
+        # reads TRACEROOT_API_KEY from env; no-op safe if unset
+        traceroot.initialize(integrations=[Integration.LANGCHAIN, Integration.OPENAI])
         _ready = True
 
 

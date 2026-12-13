@@ -72,3 +72,9 @@ What: Added all Python deps (fastapi, langgraph, openai, supabase, notte-sdk, tr
 Files: see above. Owners fill in their own stubs; do not rename modules or signatures without updating AGENTS.md.
 Needs: `cp .env.example .env`, fill keys, then `uv sync` and `uv run python -m agent.config` (lists missing keys). Photon and TraceRoot projects are created by each person logging in (`photon login`, `traceroot login`); put keys in `.env` only.
 Gotchas: traceroot SDK on PyPI is 0.5.2 (CLI is 0.11.0). Smol allowlist in `infra/smol/Smolfile` is a comment until T004.
+
+### 2026-12-13 | shyam-1905 | TraceRoot setup | DONE
+What: Ran `npx -y traceroot-cli@0.10.0 setup --project 81a34196-e79d-4f35-987b-b1d8a147bfd3`; smoke trace sent and setup reported complete. `agent/trace.init()` enables LANGCHAIN and OPENAI integrations and runs on FastAPI startup.
+Files: `agent/trace.py`, `agent/api.py`, `.env.example`, `.claude/skills/traceroot-instrument-repo/`.
+Needs: Each teammate gets the TraceRoot key privately and sets `TRACEROOT_API_KEY` and `TRACEROOT_HOST_URL=https://app.traceroot.ai` in `.env`. Load `.env` with `load_dotenv()` before use. Run tests with `TRACEROOT_ENABLED=false`.
+Gotchas: `.traceroot/` is self-gitignored (holds the key). Still to do: Photon project, then wrap `/chat` in an outer `@observe` span once it exists.
