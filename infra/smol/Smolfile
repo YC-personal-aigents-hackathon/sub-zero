@@ -1,0 +1,6 @@
+# smol machine for the agent. Set network + resources explicitly (cloud default is open).
+image = "python:3.12-alpine"
+cpus = 2
+memory = 1024
+# allowlist: Supabase host, api.openai.com, api.notte.cc, TraceRoot host, api.photon.codes
+# (see `smolvm machine create --help` for the exact network flags; fill in when T004 spike lands)

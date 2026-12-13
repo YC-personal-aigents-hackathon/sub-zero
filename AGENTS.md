@@ -37,7 +37,7 @@ The person-to-area mapping is provisional. To swap, edit this table and the one 
 
 ## PR merge agent
 
-`.claude/agents/pr-merger.md` defines an agent that polls open PRs, reviews the diff, resolves conflicts, and squash-merges clean ones. It skips drafts and PRs labelled `hold` or `wip`. It never force-pushes and never pushes to `main`. When a conflict needs a judgement call it tags the PR author instead of guessing. To stop it from merging your PR, mark it draft or add the `hold` label.
+The monitor runs as a **Codex** agent in its own terminal pane (started from the lead's Orca session). Its rules are in `.claude/agents/pr-merger.md`; the Claude `pr-merger` subagent is not used. The rules define an agent that polls open PRs, reviews the diff, resolves conflicts, and squash-merges clean ones. It skips drafts and PRs labelled `hold` or `wip`. It never force-pushes and never pushes to `main`. When a conflict needs a judgement call it tags the PR author instead of guessing. To stop it from merging your PR, mark it draft or add the `hold` label.
 
 ## Interfaces to agree in the first 30 minutes
 
@@ -62,6 +62,32 @@ Each owner pushes a stub with signatures and docstrings before filling it in, so
 4. **Blocked?** Add a `BLOCKED` entry to `memory.md` naming who you need, and message them.
 5. **Secrets**: never commit `.env`, keys or tokens. `.env.example` lists names only. Share real keys over a private channel.
 6. **Agents**: if you are a coding agent, do the same on behalf of your human, and write to `memory.md` what you built, not what you plan to build.
+
+## Tool setup (each teammate, once)
+
+Installed on the lead's machine already: `notte` 0.0.96, `smolvm` 1.41.1, `traceroot` 0.11.0, `photon` 3.6.0, plus the Notte browser skill. Docs links and credits are in `HACKATHON.md`.
+
+| Tool | Install | Then you must |
+|---|---|---|
+| Notte | `NOTTE_INSTALL_DIR=$HOME/.local/bin sh -c "$(curl -fsSL https://notte.cc/install-cli.sh)"`; `npx -y skills add nottelabs/notte-skills --skill notte-browser -y -g`; Python SDK `notte-sdk` goes in `pyproject.toml` (T002) | `notte login` (approve the code yourself). In CI/agent env set `NOTTE_API_KEY` |
+| smol machines | `brew install smol-machines/tap/smolvm`; Python SDK package is `smolmachines` (not `smolvm` on PyPI) | Smoke test: `smolvm machine run --net --image alpine -- echo hello` |
+| TraceRoot | `npm install -g traceroot-cli`; Python SDK `traceroot` in `pyproject.toml` | `traceroot login`, then claim Pro with code `PERSONALAGENT100` by Dec 16. LangChain/LangGraph auto-instrumentation exists (docs: integrations/langchain) |
+| Photon | `npm install -g @photon-ai/cli` (3.x, Beta 2.0 API at `api.photon.codes/v1`) | Sign up at `app.beta.photon.codes`, create an API key, redeem the $100 credit, pair a phone for iMessage |
+| Primitive | `npx primitive --help` (optional; email-only variant and email routes) | Redeem $500 on BuilderBase Resources |
+| OpenAI | nothing to install | Redeem the $100 link on BuilderBase today; set `OPENAI_API_KEY` |
+
+MCP servers (add per machine, then `/mcp` to sign in; they use browser login, no keys in the repo). `photon` is Photon's account MCP (OAuth, can change your project); `photon-docs` and `primitive-docs` are read-only docs; `smolmachines` is a local stdio server that creates microVMs on your machine:
+
+```text
+claude mcp add --transport http notte https://api.notte.cc/mcp
+claude mcp add --transport http traceroot https://mcp.traceroot.ai/mcp
+claude mcp add --transport http primitive-docs https://www.primitive.dev/mcp/docs
+claude mcp add photon --transport http https://mcp.photon.codes/mcp
+claude mcp add photon-docs --transport http https://photon.codes/docs/beta/mcp
+claude mcp add smolmachines -e SMOL_TARGET=local -- npx -y smolmachines-mcp
+```
+
+The Supabase MCP is for the schema owner (`cliu78`) and the lead; ask for the project URL.
 
 ## Run and test
 

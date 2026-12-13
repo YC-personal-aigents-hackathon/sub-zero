@@ -61,3 +61,26 @@ What: Photon round trip proven live on WhatsApp (in via Socket.IO, stub reply de
 Files: `channels/photon_spike.py`, `research.md`, `tasks.md`.
 Interface: Send with `projects.send_message(spaceId=message.space.id, senderId=message.receivedBy.id, content={type:"text",format:"plain",text})`, header `idempotency-key`, no `parentMessageId`. Env: `PHOTON_API_KEY`, `PHOTON_PROJECT_ID`.
 Gotchas: Attachments untested. SDK `projects.get` breaks; avoid. Not in Beta Python SDK docs: delivery failure shows only via `status`/`failure` on the message, so poll if you need to confirm delivery. Next: T031 `channels/photon.py` once `agent/api.py` lands.
+
+### 2026-12-13 | shyam-1905 | tool install | DONE
+What: Installed on the lead's machine: Notte CLI 0.0.96 (~/.local/bin), smolvm 1.41.1 (brew), traceroot-cli 0.11.0 and @photon-ai/cli 3.6.0 (npm global), Notte browser skill. Added MCP servers (project scope, local `.mcp.json`, not pushed): notte, traceroot, primitive-docs, plus supabase.
+Files: `AGENTS.md` (new "Tool setup" section), `research.md` R3b.
+Needs: Each person must log in themselves: `notte login`, `traceroot login`, Photon sign-up and key, then `/mcp` sign-in for notte, traceroot. OpenAI, Photon, Primitive credits must be redeemed on BuilderBase.
+Gotchas: TraceRoot has LangGraph, Notte and smol machines integrations, so the tracing risk is smaller. Python SDKs (notte-sdk, smolmachines, traceroot, langgraph, openai) are not installed yet; they go in `pyproject.toml` (T002, shyam-1905). System Python is 3.9, the project needs 3.12 (use `uv`).
+
+### 2026-12-13 | shyam-1905 | T002 (partial) | DONE
+What: Created `pyproject.toml` (Python >=3.12, managed by uv) with `smolmachines` (import `from smol import Machine`) and `photonhq-api==0.6.0` (import `from photon_api import Photon`). Both import cleanly. Added `.gitignore` (`.venv/`, `.env`, `__pycache__/`).
+Files: `pyproject.toml`, `uv.lock`, `.gitignore`.
+Gotchas: Use `uv sync` then `uv run ...`; do not pip install into system Python 3.9. `smolvm` on PyPI is a different project, use `smolmachines`. Still to add under T002: fastapi, uvicorn, pytest, langgraph, langgraph-checkpoint-postgres, langchain-openai, openai, supabase, psycopg, notte-sdk, traceroot, `.env.example`.
+
+### 2026-12-13 | shyam-1905 | T002 + skeleton | DONE
+What: Added all Python deps (fastapi, langgraph, openai, supabase, notte-sdk, traceroot, pytest...) and `.env.example`. Created stubs matching the AGENTS.md interfaces: `agent/{api,loop,policy,approval,verify,ledger,trace,browser,playbook,config}.py`, `adapters/base.py`, `channels/{photon,web}.py`, `mocksites/server.py`, `eval/*`, `infra/smol/Smolfile`. `policy.check` already enforces the hard cap (P1). Everything else raises NotImplementedError or returns placeholders.
+Files: see above. Owners fill in their own stubs; do not rename modules or signatures without updating AGENTS.md.
+Needs: `cp .env.example .env`, fill keys, then `uv sync` and `uv run python -m agent.config` (lists missing keys). Photon and TraceRoot projects are created by each person logging in (`photon login`, `traceroot login`); put keys in `.env` only.
+Gotchas: traceroot SDK on PyPI is 0.5.2 (CLI is 0.11.0). Smol allowlist in `infra/smol/Smolfile` is a comment until T004.
+
+### 2026-12-13 | shyam-1905 | TraceRoot setup | DONE
+What: Ran `npx -y traceroot-cli@0.10.0 setup --project 81a34196-e79d-4f35-987b-b1d8a147bfd3`; smoke trace sent and setup reported complete. `agent/trace.init()` enables LANGCHAIN and OPENAI integrations and runs on FastAPI startup.
+Files: `agent/trace.py`, `agent/api.py`, `.env.example`, `.claude/skills/traceroot-instrument-repo/`.
+Needs: Each teammate gets the TraceRoot key privately and sets `TRACEROOT_API_KEY` and `TRACEROOT_HOST_URL=https://app.traceroot.ai` in `.env`. Load `.env` with `load_dotenv()` before use. Run tests with `TRACEROOT_ENABLED=false`.
+Gotchas: `.traceroot/` is self-gitignored (holds the key). Still to do: Photon project, then wrap `/chat` in an outer `@observe` span once it exists.
