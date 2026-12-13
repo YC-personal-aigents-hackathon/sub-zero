@@ -231,7 +231,7 @@ def create_app(service=None):
     app = FastAPI(title="subzero-agent", lifespan=lifespan)
     app.state.service = service if service is not None else Service()
     app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("DASHBOARD_ORIGIN", "http://localhost:3000")],
-                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+                       allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"])
 
     @app.exception_handler(RequestValidationError)
     async def bad_input(request, exc):

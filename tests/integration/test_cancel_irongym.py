@@ -16,12 +16,17 @@ from tests.contract.test_api import Store
 from tests.integration.test_loop import harness
 
 
-def make_client(tmp_path, **options):
-    h = harness(tmp_path, **options)
+def make_store():
     store = Store()
     store.tables["subscriptions"].clear()
     real_insert = store.insert
     store.insert = lambda table, row: real_insert(table, {"id": f"{table}-{len(store.tables.get(table, []))}", **row}) if "id" not in row else real_insert(table, row)
+    return store
+
+
+def make_client(tmp_path, **options):
+    h = harness(tmp_path, **options)
+    store = make_store()
     service = Service(store, lambda s, r: h.deps, InMemorySaver())
     return TestClient(create_app(service)), store, h
 
