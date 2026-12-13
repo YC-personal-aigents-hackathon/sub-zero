@@ -1,6 +1,5 @@
 """Notte browser wrapper (T009). Owner: sumanthvelagala.
 
-STUB: signatures and types are final enough to code against; method bodies land next.
 Used by: agent/loop.py (shyam-1905), agent/verify.py, agent/playbook.py, adapters/*.
 
 What this layer does for its callers
@@ -10,9 +9,11 @@ What this layer does for its callers
   values. The real secret is substituted here, at the last moment, and never returned,
   logged or put in an Observation.
 - Absorbs Notte quirks we measured on a mock store, so the loop doesn't have to:
-    * element ids (B3, I1, L2) are renumbered after every page load -> observe() after
-      every act(), never reuse an old id
-    * elements below the fold may have no id -> observe() scrolls and re-observes
+    * Notte's ids are renumbered after every page load -> this wrapper gives elements its own
+      ids (B1 button, L1 link, I1 input, S1 select, C1 checkbox) and acts through each
+      element's CSS selector. Still: observe() after every act(), never reuse an old id
+    * elements below the fold get no id from Notte -> observe() scrolls through the page
+      and merges what it finds, then scrolls back to the top
     * while a modal is open, observe() lists only the modal's elements
       (Observation.text still has the whole page)
     * selecting a dropdown option that doesn't exist hangs ~15 s -> act() checks options first
@@ -32,8 +33,12 @@ Usage (what the loop will look like)
     b.close()
 """
 
+import json
+import os
+import re
+import time
 from dataclasses import asdict, dataclass, field
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 ActionType = Literal[
     "click",        # target = element id
@@ -52,8 +57,8 @@ ActionType = Literal[
 @dataclass
 class Element:
     """One thing on the page the agent can act on."""
-    id: str                          # Notte id, e.g. "B3" (button), "I1" (input), "L2" (link). Valid until the next page change.
-    role: str                        # "button" | "link" | "input" | "select" | "checkbox" | ...
+    id: str                          # e.g. "B3" (button), "L2" (link), "I1" (input), "S1" (select), "C1" (checkbox). Valid until the next observe().
+    role: str                        # "button" | "link" | "input" | "select" | "checkbox"
     text: str                        # visible label / accessible name, e.g. "Yes, cancel my membership"
     href: Optional[str] = None       # links only
     options: Optional[List[str]] = None  # selects only: the option labels you may pass to act(select)
@@ -116,66 +121,399 @@ CHECKPOINT_TYPES = [("agent.browser", n) for n in ("Element", "Observation", "Ac
 class Browser:
     """A Notte browser session. One instance = one session. Not thread-safe."""
 
+    MAX_SCROLLS = 5                  # observe() scrolls at most this many screens to find elements
+
     def __init__(
         self,
         backend: Literal["local", "cloud"] = "cloud",
         headless: bool = True,
-        vault_id: Optional[str] = None,      # Notte vault holding this subscription's login
+        vault_id: Optional[str] = None,      # Notte vault holding this subscription's login (cloud; passed to Notte)
         solve_captchas: bool = False,        # Notte cloud solves captchas by default; we switch it OFF
         # (trust rule: a human answers a human check). Leave False unless the user explicitly opts in.
         idle_timeout_min: int = 10,
         max_duration_min: int = 30,
+        secrets: Optional[Dict[str, str]] = None,  # values for {{vault:<field>}}; default: env VAULT_<FIELD>
     ) -> None:
-        raise NotImplementedError
+        if backend not in ("local", "cloud"):
+            raise ValueError("backend must be 'local' or 'cloud'")
+        self.backend = backend
+        self.headless = headless
+        self.vault_id = vault_id
+        self.solve_captchas = solve_captchas
+        self.idle_timeout_min = idle_timeout_min
+        self.max_duration_min = max_duration_min
+        self._secrets = dict(secrets or {})
+        self._session: Any = None
+        self._started_at: Optional[float] = None
+        self._ended_at: Optional[float] = None
+        self._targets: Dict[str, Tuple[Element, str]] = {}   # our id -> (element, css selector)
+        self._last_screenshot: Optional[bytes] = None
+        self._viewer_url: Optional[str] = None
+        self._recording_url: Optional[str] = None
+        self._closed_session: Any = None     # kept after close() to fetch the replay video later
+
+    # ------------------------------------------------------------------ session lifecycle
+
+    def _start(self) -> None:
+        if self._session is not None:
+            return
+        opts = dict(solve_captchas=self.solve_captchas, idle_timeout_minutes=self.idle_timeout_min,
+                    max_duration_minutes=self.max_duration_min)
+        if self.backend == "local":
+            import notte
+            self._session = notte.Session(headless=self.headless, raise_on_failure=False, **opts)
+        else:
+            from notte_sdk import NotteClient
+            if self.vault_id:
+                opts["vault_id"] = self.vault_id
+            self._session = NotteClient().Session(**opts)   # reads NOTTE_API_KEY
+        self._session.start()
+        self._started_at = time.time()
+        if self.backend == "cloud":
+            try:
+                self._viewer_url = self._session.status().viewer_url
+            except Exception:
+                self._viewer_url = None
+
+    def close(self) -> None:
+        """End the session. Safe to call twice. Always call it (cloud sessions cost money)."""
+        if self._session is None:
+            return
+        s, self._session = self._session, None
+        try:
+            s.stop()
+        except Exception:
+            pass
+        self._ended_at = time.time()
+        if self.backend == "cloud":
+            self._closed_session = s
+        self._viewer_url = None
 
     def open(self, url: str) -> Observation:
         """Start the session (if not started) and go to `url`. Returns the first observation."""
-        raise NotImplementedError
+        self._start()
+        self._exec(type="goto", url=url)
+        return self.observe()
+
+    # ------------------------------------------------------------------ reading the page
 
     def observe(self) -> Observation:
-        """Current page: text + actionable elements with fresh ids. Scrolls if needed to give
-        below-the-fold elements an id. Call after every act()."""
-        raise NotImplementedError
+        """Current page: text + actionable elements with fresh ids. Scrolls through the page so
+        below-the-fold elements are included, then returns to the top. Call after every act()."""
+        self._need_session()
+        found: Dict[str, Any] = {}          # css selector -> Notte action (first seen wins)
+        self._js_json("window.scrollTo(0, 0); JSON.stringify(true)")   # always collect from the top
+        nobs = self._session.observe()
+        self._last_screenshot = _raw(nobs)
+        self._collect(nobs, found)
+        page = self._page_info(list(found))
+        if page["scrollable"] and not page["modal"]:
+            for _ in range(self.MAX_SCROLLS):
+                if not getattr(self._exec(type="scroll_down"), "success", True):
+                    break
+                self._collect(self._session.observe(), found)
+                if self._js_json("JSON.stringify(window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 5)"):
+                    break
+            self._js_json("window.scrollTo(0, 0); JSON.stringify(true)")
+            page = self._page_info(list(found))
+
+        elements, self._targets = [], {}
+        counters: Dict[str, int] = {}
+        for sel, a in found.items():
+            info = page["els"].get(sel) or {}
+            if info.get("hidden"):
+                continue
+            role = _role(a, info)
+            prefix = {"button": "B", "link": "L", "input": "I", "select": "S", "checkbox": "C"}[role]
+            counters[prefix] = counters.get(prefix, 0) + 1
+            el = Element(
+                id=f"{prefix}{counters[prefix]}", role=role,
+                text=self._scrub(_label(a, info, role)),
+                href=info.get("href") if role == "link" else None,
+                options=info.get("options") if role == "select" else None,
+                testid=info.get("testid"),
+            )
+            elements.append(el)
+            self._targets[el.id] = (el, sel)
+
+        meta = nobs.metadata
+        return Observation(
+            url=page.get("url") or meta.url, title=page.get("title") or meta.title or "",
+            text=self._scrub(self._page_text()), elements=elements,
+            modal_open=bool(page["modal"]), captcha_present=bool(page["captcha"]),
+            testids={k: self._scrub(v) for k, v in page["testids"].items()},
+        )
+
+    def reload(self) -> Observation:
+        """Reload the current page and return a fresh observation (verify.py)."""
+        self._need_session()
+        self._exec(type="reload")
+        return self.observe()
+
+    def read_testid(self, testid: str) -> Optional[str]:
+        """Text of the element with data-testid=`testid`, or None if absent. Reads the DOM
+        directly, no model. Shortcut for observe().testids.get(testid)."""
+        self._need_session()
+        v = self._js_json("JSON.stringify((function(){var e=document.querySelector('[data-testid=\"' + "
+                          + json.dumps(testid) + " + '\"]'); return e ? e.innerText.trim() : null;})())")
+        return None if v is None else self._scrub(v)
+
+    def screenshot(self) -> bytes:
+        """JPEG of the current viewport (approval message, receipt)."""
+        self._need_session()
+        self._last_screenshot = _raw(self._session.observe()) or self._last_screenshot
+        return self._last_screenshot or b""
+
+    # ------------------------------------------------------------------ acting
 
     def act(self, action: Action) -> ActResult:
         """Run one action. Never raises for page-level problems (missing element, bad option,
         timeout): returns ActResult(ok=False, error=...). Substitutes vault placeholders.
         Does NOT check policy: callers must call policy.check() first."""
-        raise NotImplementedError
+        try:
+            self._need_session()
+            t, v = action.type, action.value
+            if t in ("click", "fill", "select", "check"):
+                if not action.target or action.target not in self._targets:
+                    return ActResult(False, f"element {action.target} not found: observe() again and use a current id")
+                el, sel = self._targets[action.target]
+                if t == "click":
+                    r = self._exec(type="click", selector=sel)
+                elif t == "fill":
+                    if el.role != "input":
+                        return ActResult(False, f"{el.id} is a {el.role}, not a text input")
+                    real = self._resolve_secret(v or "")
+                    if real is None:
+                        return ActResult(False, "unknown vault placeholder in fill value")
+                    r = self._exec(type="fill", selector=sel, value=real, clear_before_fill=True)
+                elif t == "select":
+                    if el.role != "select":
+                        return ActResult(False, f"{el.id} is a {el.role}, not a dropdown")
+                    opts = el.options or []
+                    match = next((o for o in opts if o.strip().lower() == (v or "").strip().lower()), None)
+                    if match is None:
+                        return ActResult(False, f"option {v!r} not in dropdown {el.id}; options: {opts}")
+                    r = self._exec(type="select_dropdown_option", selector=sel, value=match)
+                else:
+                    if el.role != "checkbox":
+                        return ActResult(False, f"{el.id} is a {el.role}, not a checkbox")
+                    want = str(v).strip().lower() not in ("false", "0", "no", "off")
+                    r = self._exec(type="check", selector=sel, value=want)
+            elif t == "press":
+                r = self._exec(type="press_key", key=v or "Enter")
+            elif t in ("scroll_down", "scroll_up"):
+                r = self._exec(type=t)
+            elif t == "goto":
+                if not v or not re.match(r"^https?://", v):
+                    return ActResult(False, "goto needs an absolute http(s) URL")
+                r = self._exec(type="goto", url=v)
+            elif t == "back":
+                r = self._exec(type="go_back")
+            elif t == "wait":
+                r = self._exec(type="wait", time_ms=int(v or 1000))
+            else:
+                return ActResult(False, f"unknown action type {t!r}")
+            ok = bool(getattr(r, "success", True))
+            err = None if ok else self._scrub(str(getattr(r, "message", "action failed")))[:300]
+            return ActResult(ok, err, self._current_url())
+        except Exception as e:  # page-level failures never crash the loop
+            return ActResult(False, self._scrub(f"{type(e).__name__}: {e}")[:300], None)
 
-    def screenshot(self) -> bytes:
-        """PNG of the current viewport (approval message, receipt)."""
-        raise NotImplementedError
-
-    def reload(self) -> Observation:
-        """Reload the current page and return a fresh observation (verify.py)."""
-        raise NotImplementedError
-
-    def read_testid(self, testid: str) -> Optional[str]:
-        """Text of the element with data-testid=`testid`, or None if absent. Reads the DOM
-        directly, no model. Shortcut for observe().testids.get(testid)."""
-        raise NotImplementedError
+    # ------------------------------------------------------------------ cloud extras
 
     def viewer_url(self) -> Optional[str]:
         """Live viewer link (cloud only; None for local). Valid only while the session is open.
         Also the hand-over link: the user can click in it to solve a captcha or type a code."""
-        raise NotImplementedError
+        return self._viewer_url if self._session is not None else None
 
-    def recording_url(self) -> Optional[str]:
-        """Replay video link after close() (cloud only; None for local)."""
-        raise NotImplementedError
+    def recording_url(self, wait_s: float = 0) -> Optional[str]:
+        """Replay video (MP4) link after close() (cloud only; None for local). Notte renders it
+        after the session ends: returns None until it is ready. Pass wait_s to poll up to that long."""
+        if self._recording_url or self._closed_session is None:
+            return self._recording_url
+        try:
+            if wait_s > 0:
+                rep = self._closed_session.replay(wait=True, timeout=wait_s, poll_interval=5.0)
+            else:
+                rep = self._closed_session.replay(wait=False)
+            self._recording_url = getattr(rep, "mp4_url", None) or None
+        except Exception:
+            pass
+        return self._recording_url
 
     @property
     def session_id(self) -> Optional[str]:
         """Notte session id (cloud) for traces and CancelRequest.session_id."""
-        raise NotImplementedError
+        if self.backend != "cloud" or self._session is None:
+            return None
+        try:
+            return self._session.session_id
+        except Exception:
+            return None
 
-    def close(self) -> None:
-        """End the session. Safe to call twice. Always call it (cloud sessions cost money)."""
-        raise NotImplementedError
+    @property
+    def elapsed_s(self) -> float:
+        """Seconds the session has been (or was) open: trace.py turns this into a cost span."""
+        if self._started_at is None:
+            return 0.0
+        return (self._ended_at or time.time()) - self._started_at
 
     def __enter__(self) -> "Browser":
         return self
 
     def __exit__(self, *exc) -> None:
         self.close()
+
+    # ------------------------------------------------------------------ internals
+
+    def _need_session(self) -> None:
+        if self._session is None:
+            raise RuntimeError("browser is not open: call open(url) first")
+
+    def _exec(self, **kw) -> Any:
+        return self._session.execute(raise_on_failure=False, **kw)
+
+    def _collect(self, nobs: Any, found: Dict[str, Any]) -> None:
+        for a in nobs.space.interaction_actions:
+            sel = getattr(getattr(a, "selector", None), "css_selector", None)
+            if sel and sel not in found and a.type in ("click", "fill", "select_dropdown_option", "check"):
+                found[sel] = a
+
+    def _js_json(self, code: str) -> Any:
+        r = self._session.evaluate_js(code, raise_on_failure=False)
+        if not isinstance(r, str):            # ExecutionResult: the value is in .data.markdown
+            if not getattr(r, "success", False):
+                return None
+            r = getattr(getattr(r, "data", None), "markdown", None) or "null"
+        try:
+            return json.loads(r)
+        except (TypeError, ValueError):
+            return None
+
+    def _page_info(self, selectors: List[str]) -> Dict[str, Any]:
+        info = self._js_json(_PAGE_JS.replace("__SELECTORS__", json.dumps(selectors)))
+        return info or {"url": "", "title": "", "testids": {}, "captcha": False, "modal": False,
+                        "scrollable": False, "els": {}}
+
+    def _page_text(self) -> str:
+        try:
+            md = self._session.scrape()
+            return md if isinstance(md, str) else str(getattr(md, "markdown", None) or md)
+        except Exception:
+            return self._js_json("JSON.stringify(document.body ? document.body.innerText : '')") or ""
+
+    def _current_url(self) -> Optional[str]:
+        try:
+            return self._js_json("JSON.stringify(location.href)")
+        except Exception:
+            return None
+
+    def _resolve_secret(self, value: str) -> Optional[str]:
+        missing = []
+        def sub(m: "re.Match") -> str:
+            name = m.group(1)
+            v = self._secrets.get(name) or os.environ.get("VAULT_" + name.upper())
+            if v is None:
+                missing.append(name)
+                return ""
+            return v
+        out = _PLACEHOLDER.sub(sub, value)
+        return None if missing else out
+
+    def _scrub(self, text: Optional[str]) -> str:
+        """P5: never hand a real secret back to the loop, traces or the model."""
+        text = text or ""
+        known = list(self._secrets.items()) + [(k[6:].lower(), v) for k, v in os.environ.items()
+                                               if k.startswith("VAULT_")]
+        for name, secret in known:
+            if secret and len(secret) >= 4:
+                text = text.replace(secret, "{{vault:%s}}" % name)
+        return text
+
+
+_PLACEHOLDER = re.compile(r"\{\{vault:([a-zA-Z0-9_]+)\}\}")
+
+# One round trip that reads everything observe() needs from the DOM. __SELECTORS__ is replaced
+# with the CSS selectors of the elements Notte found, so labels/options/hrefs come from the page.
+_PAGE_JS = r"""JSON.stringify((function () {
+  function visible(e) {
+    if (!e) return false;
+    var s = getComputedStyle(e);
+    return s.display !== 'none' && s.visibility !== 'hidden' && e.getClientRects().length > 0;
+  }
+  var testids = {};
+  document.querySelectorAll('[data-testid]').forEach(function (e) {
+    testids[e.getAttribute('data-testid')] = (e.innerText || e.value || '').trim();
+  });
+  var modal = Array.prototype.some.call(
+    document.querySelectorAll('[role=dialog],[aria-modal=true],dialog[open]'), visible);
+  if (!modal) {                     // un-tagged pop-ups: a big fixed overlay, or a visible "modal"/"popup" box
+    var vw = window.innerWidth, vh = window.innerHeight;
+    modal = Array.prototype.some.call(document.querySelectorAll('body *'), function (e) {
+      var s = getComputedStyle(e);
+      if (s.position !== 'fixed' || !visible(e)) return false;
+      var r = e.getBoundingClientRect();
+      var big = r.width * r.height >= 0.4 * vw * vh;
+      var named = /(^|[-_ ])(modal|popup|pop-up|lightbox|overlay)([-_ ]|$)/i.test(e.className || '') ||
+                  /modal|popup/i.test(e.id || '');
+      // its close control may be a plain element with a click handler, so require text, not a link
+      return (big || named) && (e.innerText || '').trim().length > 0;
+    });
+  }
+  var frames = Array.prototype.some.call(document.querySelectorAll('iframe'), function (f) {
+    return /recaptcha|hcaptcha|challenges\.cloudflare\.com|turnstile/i.test(f.src || '');
+  });
+  var body = document.body ? document.body.innerText : '';
+  var captcha = frames || /verify (that )?you are (a )?human|i'?m not a robot|press (&|and) hold/i.test(body);
+  var els = {};
+  __SELECTORS__.forEach(function (sel) {
+    var e; try { e = document.querySelector(sel); } catch (err) { return; }
+    if (!e) return;
+    var tag = e.tagName.toLowerCase(), type = (e.getAttribute('type') || '').toLowerCase();
+    var labelText = '';
+    if (e.labels && e.labels[0]) {         // label text without the control inside it (a select's options)
+      var c = e.labels[0].cloneNode(true);
+      c.querySelectorAll('input,select,textarea,option').forEach(function (x) { x.remove(); });
+      labelText = (c.textContent || '').replace(/\s+/g, ' ');
+    }
+    var label = labelText.trim() || e.getAttribute('aria-label')
+                || e.getAttribute('placeholder') || e.getAttribute('name') || '';
+    var alt = e.getAttribute('title') || e.getAttribute('aria-label') || e.getAttribute('value') ||
+              (e.querySelector('img[alt]') ? e.querySelector('img[alt]').getAttribute('alt') : '') ||
+              (tag === 'a' ? (e.getAttribute('href') || '') : '') || '';
+    var d = { tag: tag, type: type, label: label.trim(), alt: alt.trim(), hidden: !visible(e),
+              testid: e.getAttribute('data-testid') };
+    if (tag === 'a') d.href = e.href;
+    if (tag === 'select') d.options = Array.prototype.map.call(e.options, function (o) { return o.text.trim(); });
+    els[sel] = d;
+  });
+  var root = document.documentElement;
+  return { url: location.href, title: document.title, testids: testids, captcha: captcha, modal: modal,
+           scrollable: root.scrollHeight > window.innerHeight + 50, els: els };
+})())"""
+
+
+def _raw(nobs: Any) -> Optional[bytes]:
+    shot = getattr(nobs, "screenshot", None)
+    raw = getattr(shot, "raw", None)
+    return raw if isinstance(raw, (bytes, bytearray)) else None
+
+
+def _role(a: Any, info: Dict[str, Any]) -> str:
+    tag, typ = info.get("tag", ""), info.get("type", "")
+    if a.type == "select_dropdown_option" or tag == "select":
+        return "select"
+    if typ in ("checkbox", "radio") or a.type == "check":
+        return "checkbox"
+    if a.type == "fill" or (tag in ("input", "textarea") and typ not in ("submit", "button", "image", "reset")):
+        return "input"
+    if tag == "a" or (a.id or "").startswith("L"):
+        return "link"
+    return "button"
+
+
+def _label(a: Any, info: Dict[str, Any], role: str) -> str:
+    if role in ("input", "select", "checkbox") and info.get("label"):
+        return info["label"]
+    text = (getattr(a, "text_label", None) or getattr(a, "accessible_name", None) or info.get("label") or "").strip()
+    return text or info.get("alt") or f"(unlabelled {role})"
