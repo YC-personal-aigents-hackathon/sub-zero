@@ -100,32 +100,45 @@ export default function Replays() {
   }, []);
 
   return (
-    <section aria-labelledby="replays-heading" style={{ minWidth: 0 }}>
-      <h2 id="replays-heading" style={{ marginBottom: 8 }}>Past runs</h2>
-      {status === "loading" && <p className="muted" role="status">Loading past runs…</p>}
+    <section className="past-runs" aria-labelledby="replays-heading">
+      <header className="section-heading">
+        <p className="eyebrow">History</p>
+        <h2 id="replays-heading">Past runs</h2>
+      </header>
+      {status === "loading" && <p className="empty-inline" role="status">Loading past runs…</p>}
       {status === "error" && (
-        <p className="muted" role="status">Past runs could not load. Refresh the page to try again.</p>
+        <p className="empty-inline" role="status">Past runs could not load. Refresh the page to try again.</p>
       )}
-      {status === "ready" && !runs.length && <p className="muted">No finished runs yet.</p>}
+      {status === "ready" && !runs.length && <p className="empty-inline">No finished runs yet.</p>}
       {!!runs.length && (
-        <ul role="list" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        <ul className="run-list" role="list">
           {runs.map((run) => {
             const recording = httpsUrl(run.recording_url);
             const trace = httpsUrl(run.trace_url);
+            const verified = run.outcome === "pass";
 
             return (
-              <li key={run.id} style={{ borderTop: "1px solid var(--line)", padding: "9px 0", overflowWrap: "anywhere" }}>
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", columnGap: 12 }}>
-                  <h3>{run.service}</h3>
-                  <time className="muted" dateTime={run.started_at} style={{ fontSize: 13 }}>
-                    {startedAt.format(new Date(run.started_at))}
-                  </time>
-                </div>
-                <p style={{ fontSize: 14, color: run.outcome === "pass" ? "var(--ok)" : "var(--ink)" }}>
-                  {outcomeLabel(run.outcome)}
-                </p>
+              <li className="run-row" key={run.id} data-verified={verified}>
+                <header className="run-heading">
+                  <div>
+                    {verified && <p className="eyebrow">Cancellation receipt</p>}
+                    <h3>{run.service}</h3>
+                  </div>
+                  {verified && <span className="run-verified">Verified</span>}
+                </header>
+                <p className="run-date">Started <time dateTime={run.started_at}>{startedAt.format(new Date(run.started_at))}</time></p>
+                {verified ? (
+                  <p className="run-proof">
+                    <span aria-hidden="true">
+                      <svg viewBox="0 0 16 16" width="16" height="16">
+                        <path d="m3 8.2 3.1 3.1L13 4.7" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" />
+                      </svg>
+                    </span>
+                    <strong>Renewal is off.</strong>
+                  </p>
+                ) : <p className="run-outcome">{outcomeLabel(run.outcome)}</p>}
                 {(recording || trace) && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", marginTop: 4, fontSize: 14 }}>
+                  <div className="run-links">
                     {recording && <a href={recording} target="_blank" rel="noopener noreferrer">Watch the recording</a>}
                     {trace && <a href={trace} target="_blank" rel="noopener noreferrer">Open the trace</a>}
                   </div>

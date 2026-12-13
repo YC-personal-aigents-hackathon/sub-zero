@@ -58,31 +58,21 @@ export default function LiveView() {
   const caption = step ? stepLabel(step.payload) : "Browser opened.";
 
   return (
-    <section aria-labelledby="live-browser-heading" style={{ minWidth: 0 }}>
-      <h2 id="live-browser-heading" style={{ marginBottom: 8 }}>Live browser</h2>
-      <figure style={{ margin: 0 }}>
+    <section aria-labelledby="live-browser-heading">
+      <header className="section-heading section-heading-row">
+        <div>
+          <p className="eyebrow">Live browser</p>
+          <h2 id="live-browser-heading" aria-live="polite">{caption}</h2>
+        </div>
+        <span className="live-label">Live</span>
+      </header>
+      <figure className="browser-frame">
         <iframe
           key={viewer.id}
           src={src}
           title="Live view of the agent's browser"
           referrerPolicy="no-referrer"
-          style={{
-            display: "block",
-            width: "100%",
-            aspectRatio: "16 / 9",
-            border: "1px solid var(--line)",
-            borderRadius: "var(--radius)",
-            background: "var(--surface)",
-          }}
         />
-        <figcaption
-          className="muted"
-          aria-live="polite"
-          title={caption}
-          style={{ marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-        >
-          {caption}
-        </figcaption>
       </figure>
     </section>
   );
