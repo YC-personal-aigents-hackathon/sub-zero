@@ -38,3 +38,9 @@ What: Stack settled: Next.js dashboard, Supabase (Postgres, Realtime, RLS) repla
 Files: `PRD.md`, `AGENTS.md`, `specs/001-cancel-subscription-agent/{plan,research,data-model,tasks}.md`, `contracts/agent-api.md`.
 Interface: `supabase/migrations/0001_init.sql` and the `events` table are the contract between agent and dashboard.
 Gotchas: Service-role key and OpenAI key only in the agent env. OpenAI model ids and LangGraph + TraceRoot tracing are unverified; spike in T004.
+
+### 2026-12-13 13:05 | sumanthvelagala | T009 T010 | CHANGED
+What: Interface stubs for the Notte browser wrapper and the site-adapter base. Types are real (Element, Observation, Action, ActResult, RenewalState); Browser methods raise NotImplementedError until T009 lands.
+Files: `agent/browser.py`, `adapters/base.py`, `agent/__init__.py`, `adapters/__init__.py`.
+Interface: `Browser(backend="local"|"cloud")` with `open(url)->Observation`, `observe()`, `act(Action)->ActResult` (never raises for page problems; does NOT call policy), `screenshot()`, `reload()`, `read_testid(testid)`, `viewer_url()`, `recording_url()`, `session_id`, `close()`. `Action(type, target=element id, value, reason)`; types: click, fill, select, check, press, scroll_down, scroll_up, goto, back, wait. Secrets only as `{{vault:<field>}}` in `Action.value`. Adapters: `SiteAdapter` with `name, domain, start_url, billing_url, has_online_route, login(), renewal_state(browser)->RenewalState, offer_price(browser), classify(element)`; `adapters.base.register/get`.
+Gotchas: Notte element ids (B3, I1) are renumbered after every page load: always observe() after act() and never store ids in playbooks (store labels). Mock sites will use data-testid `renewal-state`, `renewal-date`, `offer-price`. Notte cloud sessions also time out after 3 min idle; open() raises the limits.
