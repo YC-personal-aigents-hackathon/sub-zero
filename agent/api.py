@@ -1,26 +1,243 @@
-"""FastAPI skeleton (owner: shyam-1905). Contract: specs/001-cancel-subscription-agent/contracts/agent-api.md"""
-from fastapi import FastAPI
+"""Shared HTTP API. Configure a dependency factory and PostgresSaver for cancellation."""
+from __future__ import annotations
 
-from agent import config, trace
+import os
+from contextlib import asynccontextmanager
+from dataclasses import replace
+from datetime import datetime, timezone
+from threading import RLock
+from typing import Literal
+from uuid import uuid4
 
-app = FastAPI(title="subzero-agent")
+from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from langgraph.types import Command
+from pydantic import BaseModel, ConfigDict, Field
 
-
-@app.on_event("startup")
-def _startup():
-    trace.init()
-
-
-@app.get("/health")
-def health():
-    return {"ok": True, "missing_env": config.missing()}
-
-
-@app.post("/chat")
-def chat(body: dict):
-    raise NotImplementedError("T0xx")
+from agent import config, intent, ledger, loop, trace
 
 
-@app.post("/approve")
-def approve(body: dict):
-    raise NotImplementedError("T0xx")
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+class SupabaseStore:
+    """Small bridge to the current ledger.client signature; no client at import time."""
+    def rows(self, table, **filters):
+        query = ledger.client().table(table).select("*")
+        for key, value in filters.items():
+            query = query.eq(key, value)
+        return query.execute().data
+
+    def insert(self, table, row):
+        return ledger.client().table(table).insert(row).execute().data[0]
+
+    def update(self, table, values, **filters):
+        query = ledger.client().table(table).update(values)
+        for key, value in filters.items():
+            query = query.eq(key, value)
+        return query.execute().data
+
+
+class Service:
+    def __init__(self, store=None, dependency_factory=None, checkpointer=None):
+        self.store = store if store is not None else SupabaseStore()
+        self.dependency_factory = dependency_factory
+        self.checkpointer = checkpointer
+        self.graphs = {}
+        self.lock = RLock()
+
+    def one(self, table, **filters):
+        rows = self.store.rows(table, **filters)
+        if not rows:
+            raise HTTPException(404, "Unknown id or subscription")
+        return rows[0]
+
+    def subscriptions(self, user_id=None):
+        rows = self.store.rows("subscriptions", **({"user_ref": user_id} if user_id else {}))
+        result = []
+        for s in rows:
+            history = []
+            for request in self.store.rows("cancel_requests", subscription_id=s["id"]):
+                history.extend(self.store.rows("action_log", request_id=request["id"]))
+            result.append({k: s[k] for k in ("id", "service", "monthly_price", "cap", "status")} | {"history": history})
+        return result
+
+    def request_view(self, request_id):
+        request = self.one("cancel_requests", id=request_id)
+        receipts = self.store.rows("receipts", request_id=request_id)
+        return {"state": request["state"], "outcome": request.get("outcome"),
+                "receipt": receipts[0] if receipts else None,
+                "trace_url": request.get("trace_url"), "recording_url": request.get("recording_url")}
+
+    def pending(self, request_id):
+        rows = self.store.rows("approvals", request_id=request_id, status="pending")
+        return rows[0] if rows else None
+
+    def graph(self, request, subscription):
+        request_id = request["id"]
+        if request_id in self.graphs:
+            return self.graphs[request_id]
+        if self.dependency_factory is None or self.checkpointer is None:
+            raise HTTPException(503, "Cancellation runtime is not configured")
+        deps = self.dependency_factory(subscription, request)
+
+        def event(rid, kind, payload):
+            self.store.insert("events", {"request_id": rid, "type": kind, "payload": payload})
+
+        def update(rid, values):
+            changes = {k: v for k, v in values.items() if k in {"state", "outcome"}}
+            if values.get("state") == "done":
+                changes["ended_at"] = now()
+                status = "cancelled" if values["outcome"] == "pass" else ("active" if subscription["status"] == "cancel-pending" else subscription["status"])
+                self.store.update("subscriptions", {"status": status}, id=subscription["id"])
+            self.store.update("cancel_requests", changes, id=rid)
+            if values.get("receipt"):
+                self.store.insert("receipts", values["receipt"] | {"service": subscription["service"], "completed_at": now(),
+                    "offers_declined": self.store.rows("offers", request_id=rid, decision="declined"),
+                    "approval_timestamps": [{"at": a.get("decided_at"), "channel": a.get("channel")} for a in self.store.rows("approvals", request_id=rid)]})
+
+        def prepare(rid, summary, action):
+            scope = "final_cancel"
+            if action.kind != "confirm_cancel":
+                offer_id = str(uuid4())
+                self.store.insert("offers", {"id": offer_id, "request_id": rid, "label": summary, "price": action.amount, "over_cap": False, "decision": "declined"})
+                scope = f"offer:{offer_id}"
+            if not self.pending(rid):
+                self.store.insert("approvals", {"id": str(uuid4()), "request_id": rid, "scope": scope,
+                    "summary": f"Cancel {subscription['service']}? {summary}. Reply YES.", "status": "pending", "channel": request["channel"]})
+            self.store.update("subscriptions", {"status": "cancel-pending"}, id=subscription["id"])
+
+        deps = replace(deps, record=lambda rid, row: self.store.insert("action_log", row), event=event, update=update, prepare_approval=prepare)
+        graph = loop.build(self.checkpointer, dependencies=deps)
+        self.graphs[request_id] = graph
+        return graph
+
+    def response(self, request_id, result):
+        pending = self.pending(request_id)
+        return {"reply": pending["summary"] if pending else result.get("reply", "Cancellation is running."),
+                "request_id": request_id, "pending_approval": pending}
+
+    def approve(self, approval_id, decision, channel):
+        with self.lock:
+            a = self.one("approvals", id=approval_id)
+            if a["status"] != "pending":
+                raise HTTPException(409, "Approval already decided")
+            request = self.one("cancel_requests", id=a["request_id"])
+            subscription = self.one("subscriptions", id=request["subscription_id"])
+            graph = self.graph(request, subscription)
+            cfg = {"configurable": {"thread_id": request["id"]}, "recursion_limit": 300}
+            # Refresh cap from storage: approval can never override a lowered cap.
+            snapshot = graph.get_state(cfg)
+            if not snapshot.next:
+                raise HTTPException(409, "Request is not awaiting approval")
+            graph.update_state(cfg, {"context": {"cap": subscription["cap"], "site_domain": subscription["site_domain"]}})
+            changed = self.store.update("approvals", {"status": decision, "channel": channel, "decided_at": now()}, id=approval_id, status="pending")
+            if not changed:
+                raise HTTPException(409, "Approval already decided")
+            result = graph.invoke(Command(resume=decision == "approved"), cfg)
+            return self.response(request["id"], result)
+
+    def chat(self, body):
+        with self.lock:
+            decision = intent.parse_decision(body.text)
+            if decision:
+                pending = []
+                for s in self.store.rows("subscriptions", user_ref=body.user_id):
+                    for r in self.store.rows("cancel_requests", subscription_id=s["id"]):
+                        if a := self.pending(r["id"]):
+                            pending.append(a)
+                if len(pending) > 1:
+                    raise HTTPException(409, "Choose a specific approval in the dashboard")
+                if pending:
+                    return self.approve(pending[0]["id"], decision, body.channel)
+            parsed = intent.parse_intent(body.text)
+            reply = parsed.clarification or "Please name a tracked subscription."
+            if parsed.name == "status":
+                reply = str(self.subscriptions(body.user_id))
+            elif parsed.name in {"cancel", "update_cap"}:
+                candidates = self.store.rows("subscriptions", user_ref=body.user_id)
+                candidates = [s for s in candidates if not parsed.service or s["service"].casefold() == parsed.service.casefold()]
+                if not candidates:
+                    raise HTTPException(404, "Unknown subscription")
+                if len(candidates) != 1:
+                    raise HTTPException(400, "Name one subscription")
+                s = candidates[0]
+                if parsed.name == "update_cap":
+                    self.store.update("subscriptions", {"cap": parsed.cap}, id=s["id"])
+                    # DB trigger synchronizes the virtual card limit.
+                    self.store.insert("events", {"type": "step", "payload": {"action": "update_cap", "subscription_id": s["id"], "cap": parsed.cap}})
+                    reply = f"Set {s['service']} cap to ${parsed.cap:.2f}."
+                else:
+                    active = [r for r in self.store.rows("cancel_requests", subscription_id=s["id"]) if r["state"] != "done"]
+                    if active:
+                        return self.response(active[0]["id"], {})
+                    request = {"id": str(uuid4()), "subscription_id": s["id"], "channel": body.channel, "state": "running"}
+                    graph = self.graph(request, s)
+                    self.store.insert("cancel_requests", request)
+                    result = graph.invoke({"request_id": request["id"], "goal": f"Cancel {s['service']} and verify renewal off", "context": {"cap": s["cap"], "site_domain": s["site_domain"]}},
+                                          {"configurable": {"thread_id": request["id"]}, "recursion_limit": 300})
+                    return self.response(request["id"], result)
+            return {"reply": reply, "request_id": None, "pending_approval": None}
+
+
+class ChatBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    channel: Literal["imessage", "web"]
+    user_id: str = Field(min_length=1)
+    text: str = Field(min_length=1)
+
+
+class ApprovalBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    approval_id: str = Field(min_length=1)
+    decision: Literal["approved", "declined"]
+    channel: Literal["imessage", "web"]
+
+
+def create_app(service=None):
+    @asynccontextmanager
+    async def lifespan(app):
+        if os.getenv("TRACEROOT_ENABLED", "true").lower() != "false":
+            trace.init()
+        yield
+
+    app = FastAPI(title="subzero-agent", lifespan=lifespan)
+    app.state.service = service if service is not None else Service()
+    app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("DASHBOARD_ORIGIN", "http://localhost:3000")],
+                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+
+    @app.exception_handler(RequestValidationError)
+    async def bad_input(request, exc):
+        return JSONResponse(status_code=400, content={"detail": "Invalid request body"})
+
+    @app.exception_handler(Exception)
+    async def failed(request, exc):
+        return JSONResponse(status_code=500, content={"detail": "Request failed safely"})
+
+    @app.get("/health")
+    def health():
+        return {"ok": True, "missing_env": config.missing()}
+
+    @app.post("/chat")
+    def chat(body: ChatBody):
+        return app.state.service.chat(body)
+
+    @app.post("/approve")
+    def approve(body: ApprovalBody):
+        return app.state.service.approve(body.approval_id, body.decision, body.channel)
+
+    @app.get("/ledger")
+    def get_ledger():
+        return app.state.service.subscriptions()
+
+    @app.get("/requests/{request_id}")
+    def get_request(request_id: str):
+        return app.state.service.request_view(request_id)
+
+    return app
+
+
+app = create_app()

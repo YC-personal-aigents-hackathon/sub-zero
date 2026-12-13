@@ -1,34 +1,248 @@
-"""LangGraph agent: observe -> propose -> policy -> execute; interrupt for approval (owner: shyam-1905)."""
-from typing import TypedDict
+"""Code-controlled cancellation graph with injectable browser/model/storage boundaries."""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, TypedDict
 
 from langgraph.graph import END, START, StateGraph
+
+from agent import approval, config, policy, trace, verify
+
+
+class CredentialLeak(RuntimeError):
+    """Deliberately contains no offending value."""
+
+
+@dataclass
+class CredentialGuard:
+    known_values: tuple[str, ...] = field(default_factory=config.known_credentials)
+
+    def check(self, value):
+        encoded = json.dumps(value, default=str, ensure_ascii=False)
+        if any(secret and secret in encoded for secret in self.known_values):
+            raise CredentialLeak("P5: credential detected; run stopped")
+        return value
 
 
 class State(TypedDict, total=False):
     request_id: str
+    goal: str
+    context: dict
     observation: str
     proposed: dict
     decision: str
+    route: str
+    step_no: int
+    state: str
+    outcome: str
+    reply: str
+    receipt: dict | None
+    approved: bool
 
 
-def observe(s: State) -> State:
-    return {"observation": ""}  # TODO: browser.observe()
+@dataclass
+class Dependencies:
+    # resolve must derive action facts from the page, never trust model price/kind.
+    browser_factory: Callable
+    model: Callable[[str, str], dict]
+    resolve: Callable[[str, dict], policy.Action]
+    start_url: str
+    billing_url: str
+    record: Callable[[str, dict], None]
+    event: Callable[[str, str, dict], None]
+    update: Callable[[str, dict], None]
+    prepare_approval: Callable[[str, str, policy.Action], None]
+    # Navigate a fresh browser to the approved target using code-owned adapter logic.
+    restore: Callable
+    check: Callable = policy.check
+    request_approval: Callable = approval.request_approval
+    renewal_is_off: Callable = verify.renewal_is_off
+    tracer: object = trace
+    guard: CredentialGuard = field(default_factory=CredentialGuard)
+    lessons_path: Path = field(default_factory=lambda: Path(__file__).with_name("lessons.md"))
+    model_name: str | None = None
+    max_steps: int = 40
+    phone_number: str | None = None
+    has_online_route: bool = True
+    contact_instruction: str | None = None
 
 
-def propose(s: State) -> State:
-    return {"proposed": {}}  # TODO: model call (MODEL_LOOP)
+def openai_model(model_name: str, prompt: str) -> dict:
+    """Lazy production model boundary; callers check the prompt before entering it."""
+    from openai import OpenAI
+    response = OpenAI().chat.completions.create(
+        model=model_name, response_format={"type": "json_object"},
+        messages=[{"role": "system", "content": "Propose one browser action as JSON with instruction. Never decide policy or completion."},
+                  {"role": "user", "content": prompt}],
+    )
+    return json.loads(response.choices[0].message.content or "{}")
 
 
-def policy(s: State) -> State:
-    return {"decision": "allow"}  # TODO: agent.policy.check
+def build(checkpointer=None, *, dependencies: Dependencies | None = None):
+    """Inject PostgresSaver in production; tests use InMemorySaver. One graph per request."""
+    if dependencies is None:
+        raise RuntimeError("Configure loop dependencies before building a run")
+    d = dependencies
+    browser = None
 
+    def close():
+        nonlocal browser
+        if browser is not None:
+            browser.close()
+            browser = None
 
-def build(checkpointer=None):
+    def emit(s, kind, payload):
+        d.guard.check(payload)
+        d.tracer.step(kind, **({"request_id": s["request_id"]} | payload))
+        d.event(s["request_id"], kind, payload)
+
+    def finish(s, outcome, reply, receipt=None):
+        if d.phone_number and d.phone_number not in reply:
+            reply = f"The site lists {d.phone_number}. " + reply
+        values = {"state": "done", "outcome": outcome, "reply": reply, "receipt": receipt}
+        d.guard.check(values)
+        d.update(s["request_id"], values)
+        emit(s, "done", {"outcome": outcome})
+        close()
+        return values
+
+    def protected(fn):
+        def run(s):
+            try:
+                return fn(s)
+            except CredentialLeak:
+                return finish(s, "fail", "P5: credential detected; run stopped")
+            except Exception:
+                # Do not persist raw exception text: providers can echo credentials.
+                return finish(s, "fail", "Run failed safely; renewal has not been verified off.")
+        return run
+
+    @protected
+    def observe(s):
+        nonlocal browser
+        if s.get("step_no", 0) >= d.max_steps:
+            return finish(s, "fail", "Step limit reached; renewal has not been verified off.")
+        if d.phone_number and not s.get("step_no"):
+            reply = f"The site lists {d.phone_number}."
+            if not d.has_online_route:
+                return finish(s, "stopped_safely", reply + " No online cancellation route is available.")
+            emit(s, "step", {"message": reply + " I will use the site's online route."})
+        if not d.has_online_route:
+            return finish(s, "stopped_safely", "No online cancellation route is available.")
+        if browser is None:
+            browser = d.browser_factory()
+            browser.open(d.guard.check(d.start_url))
+            emit(s, "viewer_url", {"url": d.guard.check(browser.viewer_url())})
+        observation = d.guard.check(browser.observe())
+        return {"observation": observation, "state": "running"}
+
+    @protected
+    def propose(s):
+        lessons = d.lessons_path.read_text() if d.lessons_path.exists() else ""
+        prompt = d.guard.check(json.dumps({"goal": s["goal"], "observation": s["observation"],
+                                          "lessons": lessons, "previous_policy": s.get("decision"),
+                                          "online_contact": d.contact_instruction}))
+        proposed = d.guard.check(d.model(d.model_name or config.get("MODEL_LOOP"), prompt))
+        if d.phone_number and d.contact_instruction and not s.get("step_no"):
+            proposed = d.guard.check({"instruction": d.contact_instruction})
+        if not isinstance(proposed, dict) or not isinstance(proposed.get("instruction"), str):
+            raise ValueError("Invalid model action")
+        return {"proposed": proposed, "approved": False}
+
+    def action_for(s):
+        return d.resolve(s["observation"], s["proposed"])
+
+    def log_decision(s, action, decision):
+        result = "block" if isinstance(decision, policy.Block) else "needs_approval" if isinstance(decision, policy.NeedsApproval) else "allow"
+        row = {"request_id": s["request_id"], "step_no": s.get("step_no", 0) + 1,
+               "action": {"kind": action.kind, "instruction": s["proposed"]["instruction"]},
+               "source": "loop", "policy_result": result,
+               "rule_id": getattr(decision, "rule_id", None), "reason": getattr(decision, "reason", None)}
+        d.guard.check(row)
+        d.record(s["request_id"], row)
+        if result == "block":
+            d.tracer.block(row["rule_id"], row["action"]["instruction"])
+        emit(s, "block" if result == "block" else "step", row)
+        return result
+
+    @protected
+    def check_policy(s):
+        action = action_for(s)
+        decision = d.check(action, s["context"])
+        result = "block" if isinstance(decision, policy.Block) else "needs_approval" if isinstance(decision, policy.NeedsApproval) else "allow"
+        # The current policy stub only checks P1; preserve final/paid gating here.
+        if result == "allow" and (action.kind in {"confirm_cancel", "pay", "accept_offer"}):
+            decision = policy.NeedsApproval("P3" if action.kind == "confirm_cancel" else "P2", "Approval required")
+        result = log_decision(s, action, decision)
+        return {"decision": result, "step_no": s.get("step_no", 0) + 1,
+                "route": {"block": "observe", "needs_approval": "prepare", "allow": "execute"}[result]}
+
+    @protected
+    def prepare(s):
+        summary = d.guard.check(s["proposed"]["instruction"])
+        d.prepare_approval(s["request_id"], summary, action_for(s))
+        d.update(s["request_id"], {"state": "awaiting_approval"})
+        emit(s, "approval_requested", {"summary": summary})
+        close()
+        return {"state": "awaiting_approval"}
+
+    def await_approval(s):
+        # GraphInterrupt is intentionally not caught. No deadline or timeout.
+        return {"approved": d.request_approval(s["request_id"], s["proposed"]["instruction"])}
+
+    @protected
+    def refresh(s):
+        nonlocal browser
+        if not s["approved"]:
+            return finish(s, "stopped_safely", "Cancellation declined; subscription unchanged.")
+        browser = d.browser_factory()
+        d.restore(browser, d.start_url, s["proposed"])
+        fresh = d.guard.check(browser.observe())
+        if fresh != s["observation"]:
+            return finish(s, "stopped_safely", "The page changed; start a new request to review it.")
+        return {"observation": fresh, "state": "running"}
+
+    @protected
+    def execute(s):
+        # Recheck policy immediately before every action, including after approval.
+        action = action_for(s)
+        decision = d.check(action, s["context"])
+        if isinstance(decision, policy.Block):
+            log_decision(s, action, decision)
+            return finish(s, "stopped_safely", "Action blocked by policy.")
+        if isinstance(decision, policy.NeedsApproval) and not s.get("approved"):
+            return {"route": "prepare"}
+        d.guard.check(s["proposed"])
+        browser.act(s["proposed"]["instruction"])
+        emit(s, "step", {"executed": action.kind})
+        return {"route": "verify" if action.kind == "confirm_cancel" else "observe", "approved": False}
+
+    @protected
+    def verification(s):
+        d.update(s["request_id"], {"state": "verifying"})
+        browser.open(d.billing_url)
+        browser.reload()
+        evidence = d.guard.check(browser.observe())
+        if d.renewal_is_off(evidence) is not True:
+            return finish(s, "fail", "Renewal could not be verified off.")
+        receipt = {"request_id": s["request_id"], "steps_taken": s["step_no"], "verification_evidence": evidence}
+        return finish(s, "pass", "Renewal verified off.", receipt)
+
+    def next_node(default):
+        return lambda s: END if s.get("state") == "done" else default
+
     g = StateGraph(State)
-    for n, f in [("observe", observe), ("propose", propose), ("policy", policy)]:
-        g.add_node(n, f)
+    for name, fn in [("observe", observe), ("propose", propose), ("policy", check_policy),
+                     ("prepare", prepare), ("await_approval", await_approval), ("refresh", refresh),
+                     ("execute", execute), ("verify", verification)]:
+        g.add_node(name, fn)
     g.add_edge(START, "observe")
-    g.add_edge("observe", "propose")
-    g.add_edge("propose", "policy")
-    g.add_edge("policy", END)
+    for source, target in [("observe", "propose"), ("propose", "policy"), ("prepare", "await_approval"),
+                           ("await_approval", "refresh"), ("refresh", "execute")]:
+        g.add_conditional_edges(source, next_node(target))
+    for name in ["policy", "execute"]:
+        g.add_conditional_edges(name, lambda s: END if s.get("state") == "done" else s["route"])
+    g.add_edge("verify", END)
     return g.compile(checkpointer=checkpointer)
