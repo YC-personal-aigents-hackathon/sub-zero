@@ -418,3 +418,7 @@ Gotchas: Live view, timeline and replays still read global `events` / `cancel_re
 What: Recognized the dashboard's “What is my status?” shortcut and return a readable summary of the requesting user's tracked subscriptions, with service-specific filtering and a helpful empty state. The chat reply excludes ledger IDs and action history.
 Files: `agent/intent.py`, `agent/api.py`, `tests/unit/test_intent.py`, `tests/contract/test_api.py`.
 Tests: `PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run pytest -q tests/unit/test_intent.py tests/contract/test_api.py` (42 passed).
+
+## 2026-12-13 rcvgonzales: phone rehearsal feedback (slow replies, "Track IronGym" asked for examples)
+- "Track IronGym" for a known mock site now needs no examples: price = the site's listed price, cap defaults to that price, and the reply says so and how to change it. Unknown services still ask.
+- Photon replies "Working on it. This can take about a minute." at once for cancel and YES/NO (the browser run is slow); agent call timeout 60s -> 240s (`AGENT_TIMEOUT`), because a 60s cut-off turned slow-but-fine runs into "I hit an error".
