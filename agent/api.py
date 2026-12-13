@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field
 
-from agent import config, intent, ledger, loop, messages, policy, trace, track
+from agent import config, deals, intent, ledger, loop, messages, policy, trace, track
 
 
 def now():
@@ -225,6 +225,11 @@ class Service:
                 if parsed.service:
                     rows = [s for s in rows if s["service"].casefold() == parsed.service.casefold()]
                 reply = self.status_reply(rows, parsed.service)
+            elif parsed.name == "deals":
+                mine = [r for r in self.store.rows("subscriptions", user_ref=body.user_id)
+                        if not parsed.service or r["service"].casefold() == parsed.service.casefold()]
+                one = mine[0] if len(mine) == 1 else None
+                reply = deals.find(body.text, parsed.service, one and one["monthly_price"], one and one["cap"])
             elif parsed.name in {"cancel", "update_cap"}:
                 candidates = self.store.rows("subscriptions", user_ref=body.user_id)
                 candidates = [s for s in candidates if not parsed.service or s["service"].casefold() == parsed.service.casefold()]
