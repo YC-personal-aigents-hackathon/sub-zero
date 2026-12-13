@@ -55,15 +55,28 @@ def test_agent_error_becomes_apology_not_crash():
     assert "error" in sent[0].lower()
 
 
-def test_send_uses_learned_route_and_formats_image_as_link():
+def test_send_text_then_image_attachment():
     photon.handle_inbound(msg(), chat_fn=lambda *a: {"reply": ""}, send_fn=lambda *a: None)
-    calls = []
+    texts, imgs = [], []
     photon.send("+15551230000", "Cancel IronGym? Reply YES.", "https://x/shot.png",
-                send_fn=lambda sp, se, text, key: calls.append((sp, se, text, key)),
+                send_fn=lambda sp, se, text, key: texts.append((sp, se, text, key)),
+                image_fn=lambda sp, se, ref, key: imgs.append((sp, se, ref, key)),
                 lookup_fn=lambda u: pytest.fail("should not look up"))
-    sp, se, text, key = calls[0]
-    assert (sp, se) == ("spc_1", "usr_agent")
-    assert text.endswith("Screenshot: https://x/shot.png") and key.startswith("out-")
+    assert texts == [("spc_1", "usr_agent", "Cancel IronGym? Reply YES.", texts[0][3])]
+    assert imgs[0][:3] == ("spc_1", "usr_agent", "https://x/shot.png")
+
+
+def test_image_refused_falls_back_to_link():
+    texts = []
+    def refuse(*a): raise RuntimeError("422 UNSUPPORTED_CONTENT")
+    photon.send("u", "hi", "https://x/s.png", send_fn=lambda sp, se, t, k: texts.append(t),
+                image_fn=refuse, lookup_fn=lambda u: ("s", "a"))
+    assert texts == ["hi", "Screenshot: https://x/s.png"]
+
+
+def test_no_image_means_no_image_call():
+    photon.send("u", "hi", send_fn=lambda *a: None, image_fn=lambda *a: pytest.fail("no image"),
+                lookup_fn=lambda u: ("s", "a"))
 
 
 def test_send_looks_up_route_after_restart_and_fails_for_unknown_user():

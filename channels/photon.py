@@ -6,8 +6,8 @@ Outbound: `send(user_id, text, image_ref)` is called by the agent API (approval 
 
 Notes from the spike (research.md R2):
   - reply by space + sender id, never `parentMessageId` (threaded iMessage replies failed).
-  - Beta iMessage supports attachments in the docs but that is untested, so an image is
-    sent as a link in the text (`format_outbound`).
+  - Images: upload + attachment send; WhatsApp refuses attachments (422), so we fall back to
+    a link. iMessage attachments are untested live.
   - We report `channel="imessage"` to the API for every Photon platform (iMessage or
     WhatsApp); the API enum only has `imessage` and `web`.
 """
@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import os
 from dataclasses import dataclass
 from typing import Callable, Optional
@@ -61,7 +62,7 @@ def parse_inbound(message: dict) -> Optional[Inbound]:
 
 
 def format_outbound(text: str, image_ref: Optional[str] = None) -> str:
-    """Attachment support is unconfirmed, so a screenshot goes out as a link."""
+    """Text plus a screenshot link (used as the fallback when an attachment is refused)."""
     return f"{text}\n\nScreenshot: {image_ref}" if image_ref else text
 
 
@@ -92,6 +93,50 @@ def _photon_send(space_id: str, sender_id: str, text: str, key: str) -> None:
         )
 
 
+def _load_image(image_ref: str) -> tuple[bytes, str, str]:
+    """Return (bytes, content_type, filename) for a local path or http(s) URL."""
+    import mimetypes
+
+    name = image_ref.split("?")[0].rsplit("/", 1)[-1] or "screenshot.png"
+    ctype = mimetypes.guess_type(name)[0] or "image/png"
+    if image_ref.startswith(("http://", "https://")):
+        import httpx
+
+        r = httpx.get(image_ref, timeout=30, follow_redirects=True)
+        r.raise_for_status()
+        return r.content, r.headers.get("content-type", ctype).split(";")[0], name
+    with open(image_ref, "rb") as f:
+        return f.read(), ctype, name
+
+
+def _photon_send_image(space_id: str, sender_id: str, image_ref: str, key: str) -> None:
+    """Upload then send as an attachment. Raises on any failure (caller falls back to a link).
+    Live findings: upload works (201); WhatsApp personal spaces reject attachments with
+    422 UNSUPPORTED_CONTENT. Captions are Telegram-only, so text is a separate message."""
+    import httpx
+
+    data, ctype, filename = _load_image(image_ref)
+    boundary = "photon-part"
+    meta = json.dumps({"contentType": ctype, "sizeBytes": len(data), "filename": filename}).encode()
+    body = (
+        f"--{boundary}\r\nContent-Type: application/json\r\n\r\n".encode() + meta
+        + f"\r\n--{boundary}\r\nContent-Type: {ctype}\r\n\r\n".encode() + data
+        + f"\r\n--{boundary}--\r\n".encode()
+    )
+    base = f"{HOST}/v1/projects/{os.environ['PHOTON_PROJECT_ID']}"
+    up = httpx.post(
+        f"{base}/attachments", content=body, timeout=60,
+        headers={**_headers(), "Content-Type": f"multipart/related; boundary={boundary}", "Idempotency-Key": f"up-{key}"},
+    )
+    up.raise_for_status()
+    sent = httpx.post(
+        f"{base}/messages", timeout=60, headers={**_headers(), "Idempotency-Key": key},
+        json={"spaceId": space_id, "senderId": sender_id,
+              "content": {"type": "attachment", "attachmentId": up.json()["id"]}},
+    )
+    sent.raise_for_status()
+
+
 def _lookup_route(user_id: str) -> Optional[tuple[str, str]]:
     """Find the space for a handle from recent received messages (e.g. after a restart)."""
     from photon_api import Photon
@@ -117,17 +162,27 @@ def send(
     image_ref: Optional[str] = None,
     *,
     send_fn: Callable[[str, str, str, str], None] = _photon_send,
+    image_fn: Callable[[str, str, str, str], None] = _photon_send_image,
     lookup_fn: Callable[[str], Optional[tuple[str, str]]] = _lookup_route,
     key: Optional[str] = None,
 ) -> None:
     """Outbound contract: send(user_id, text, image_ref). Raises LookupError if the user
-    has never messaged us (we cannot start a conversation without a space)."""
+    has never messaged us (we cannot start a conversation without a space).
+
+    With an image: send the text, then try the image as a real attachment. If the platform
+    refuses it (WhatsApp does), send the image as a link in a follow-up so the user still
+    gets the screenshot."""
     route = _routes.get(user_id) or lookup_fn(user_id)
     if route is None:
         raise LookupError(f"no Photon conversation known for {user_id!r}")
     _routes[user_id] = route
-    body = format_outbound(text, image_ref)
-    send_fn(route[0], route[1], body, key or "out-" + hashlib.sha256(f"{user_id}|{body}".encode()).hexdigest()[:24])
+    base = key or "out-" + hashlib.sha256(f"{user_id}|{text}|{image_ref}".encode()).hexdigest()[:24]
+    send_fn(route[0], route[1], text, base)
+    if image_ref:
+        try:
+            image_fn(route[0], route[1], image_ref, f"{base}-img")
+        except Exception:
+            send_fn(route[0], route[1], format_outbound("", image_ref).strip(), f"{base}-lnk")
 
 
 # --- Inbound handling ---------------------------------------------------------------------

@@ -96,3 +96,8 @@ What: `channels/web.py`: `POST /web/chat {user_id,text}` forwards with `channel=
 Files: `channels/web.py`, `tests/unit/test_channels.py`.
 Interface: shyam-1905: `app.include_router(channels.web.router)` in `agent/api.py`; optionally set `channels.web.chat_fn` to the in-process chat handler to avoid the loopback HTTP call. cliu78: the dashboard chat polls `/web/messages/{user_id}`.
 Gotchas: Outbox is in memory (demo scale), lost on restart.
+
+### 2026-12-13 | rcvgonzales | T031 | CHANGED
+What: `channels.photon.send` now sends the text, then tries the image as a real attachment (upload + attachment send); if refused it sends a "Screenshot: <ref>" link. Live: WhatsApp refuses attachments (422 UNSUPPORTED_CONTENT), fallback verified delivered. iMessage attachment not tested.
+Files: `channels/photon.py`, `tests/unit/test_channels.py` (34 tests), `research.md` R2.
+Gotchas: For the fallback to be useful, `image_ref` should be a public URL (e.g. the dashboard screenshot link), not a local path. A local path works for the attachment attempt only. Logs now carry metadata only (P5).
