@@ -1,9 +1,6 @@
-"""Env config. Load .env once; fail loudly on missing required keys."""
+"""Environment-only config; launchers load credentials explicitly."""
 import os
 
-from dotenv import load_dotenv
-
-load_dotenv()
 
 REQUIRED = ["OPENAI_API_KEY", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "NOTTE_API_KEY", "TRACEROOT_API_KEY"]
 
@@ -21,3 +18,8 @@ def missing() -> list[str]:
 
 if __name__ == "__main__":
     print("missing:", missing() or "none")
+
+
+def known_credentials() -> tuple[str, ...]:
+    """Process secrets for leak detection; never return these through an API."""
+    return tuple(os.environ[name] for name in ("OPENAI_API_KEY", "SUPABASE_SERVICE_ROLE_KEY", "NOTTE_API_KEY", "TRACEROOT_API_KEY", "PHOTON_API_KEY") if os.environ.get(name))

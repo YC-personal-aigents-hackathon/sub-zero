@@ -1,0 +1,110 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from copy import deepcopy
+
+from fastapi.testclient import TestClient
+from langgraph.checkpoint.memory import InMemorySaver
+
+from agent.api import Service, create_app
+from tests.integration.test_loop import harness
+
+
+class Store:
+    def __init__(self):
+        self.tables = {"subscriptions": [{"id": "gym", "user_ref": "user", "service": "IronGym", "monthly_price": 40,
+                                          "cap": 20, "status": "active", "site_domain": "site.test"}]}
+
+    def rows(self, table, **filters):
+        return deepcopy([r for r in self.tables.get(table, []) if all(r.get(k) == v for k, v in filters.items())])
+
+    def insert(self, table, row):
+        self.tables.setdefault(table, []).append(deepcopy(row))
+        return row
+
+    def update(self, table, values, **filters):
+        result = []
+        for row in self.tables.get(table, []):
+            if all(row.get(k) == v for k, v in filters.items()):
+                row.update(deepcopy(values))
+                result.append(deepcopy(row))
+        return result
+
+
+def client_for(tmp_path, **options):
+    h = harness(tmp_path, **options)
+    store = Store()
+    service = Service(store, lambda s, r: h.deps, InMemorySaver())
+    return TestClient(create_app(service)), store, h
+
+
+def chat(client, text, user="user"):
+    return client.post("/chat", json={"channel": "web", "user_id": user, "text": text})
+
+
+def test_cancel_contract_to_receipt_and_duplicate_approval(tmp_path):
+    client, store, h = client_for(tmp_path)
+    response = chat(client, "Cancel IronGym")
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"reply", "request_id", "pending_approval"}
+    aid = body["pending_approval"]["id"]
+    assert "Reply YES" in body["reply"]
+    assert client.get("/ledger").json()[0]["status"] == "cancel-pending"
+    assert client.get(f"/requests/{body['request_id']}").json()["state"] == "awaiting_approval"
+    response = client.post("/approve", json={"approval_id": aid, "decision": "approved", "channel": "web"})
+    assert response.status_code == 200
+    view = client.get(f"/requests/{body['request_id']}").json()
+    assert set(view) == {"state", "outcome", "receipt", "trace_url", "recording_url"}
+    assert view["outcome"] == "pass" and view["receipt"]
+    assert client.get("/ledger").json()[0]["status"] == "cancelled"
+    assert client.post("/approve", json={"approval_id": aid, "decision": "approved", "channel": "web"}).status_code == 409
+
+
+def test_chat_approval_is_scoped_to_user(tmp_path):
+    client, store, h = client_for(tmp_path)
+    chat(client, "Cancel IronGym")
+    assert chat(client, "yes", user="someone-else").json()["request_id"] is None
+    assert not any(b.actions for b in h.browsers)
+    assert chat(client, "no").status_code == 200
+    assert client.get("/ledger").json()[0]["status"] == "active"
+
+
+def test_no_route_keeps_ledger_unchanged(tmp_path):
+    client, store, h = client_for(tmp_path, has_online_route=False, phone_number="555-0100")
+    before = store.rows("subscriptions")
+    body = chat(client, "Cancel IronGym").json()
+    assert "555-0100" in body["reply"]
+    assert client.get(f"/requests/{body['request_id']}").json()["outcome"] == "stopped_safely"
+    assert store.rows("subscriptions") == before
+
+
+def test_errors_and_cors(tmp_path, monkeypatch):
+    monkeypatch.setenv("DASHBOARD_ORIGIN", "https://dashboard.test")
+    client, store, h = client_for(tmp_path)
+    assert client.post("/chat", json={"text": "hi"}).status_code == 400
+    assert client.post("/chat", content="{").status_code == 400
+    assert client.post("/approve", json={"approval_id": "missing", "decision": "approved", "channel": "web"}).status_code == 404
+    assert client.get("/requests/missing").status_code == 404
+    assert chat(client, "Cancel Missing").status_code == 404
+    assert chat(client, "hello").json()["pending_approval"] is None
+    response = client.options("/chat", headers={"Origin": "https://dashboard.test", "Access-Control-Request-Method": "POST"})
+    assert response.headers["access-control-allow-origin"] == "https://dashboard.test"
+
+
+def test_unconfigured_runtime_fails_before_creating_request():
+    store = Store()
+    client = TestClient(create_app(Service(store)))
+    assert chat(client, "Cancel IronGym").status_code == 503
+    assert not store.rows("cancel_requests")
+
+
+def test_cap_change_only_on_explicit_command(tmp_path):
+    client, store, h = client_for(tmp_path)
+    chat(client, "what if I set my IronGym cap to $100")
+    assert store.rows("subscriptions")[0]["cap"] == 20
+    assert chat(client, "Set my IronGym cap to $35").status_code == 200
+    assert store.rows("subscriptions")[0]["cap"] == 35
+    assert store.rows("events")[0]["payload"]["action"] == "update_cap"
