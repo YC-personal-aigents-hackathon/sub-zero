@@ -424,6 +424,21 @@ def cancel_done(slug: str, request: Request):
 # ---------------------------------------------------------------- truth API (evals, tests)
 
 @app.middleware("http")
+async def run_param_to_cookie(request: Request, call_next):
+    """GET /<site>/...?run=X -> remember X in a cookie and redirect to the same URL without
+    it, so page URLs (and the loop's before/after-approval comparison) never depend on it."""
+    parts = request.url.path.split("/")
+    if request.method == "GET" and "run" in request.query_params and len(parts) > 2 and parts[1] in SITES:
+        rest = [(k, v) for k, v in request.query_params.multi_items() if k != "run"]
+        url = request.url.path + ("?" + "&".join(f"{k}={v}" for k, v in rest) if rest else "")
+        resp = RedirectResponse(url, status_code=303)
+        resp.set_cookie(f"run_{parts[1]}", request.query_params["run"], samesite="lax")
+        account(parts[1], request.query_params["run"])
+        return resp
+    return await call_next(request)
+
+
+@app.middleware("http")
 async def require_token(request: Request, call_next):
     if ADMIN_TOKEN and request.url.path.startswith("/api/"):
         given = request.headers.get("x-mock-token") or request.query_params.get("token")

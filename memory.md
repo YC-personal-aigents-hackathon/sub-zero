@@ -79,6 +79,91 @@ Files: `agent/trace.py`, `agent/api.py`, `.env.example`, `.claude/skills/tracero
 Needs: Each teammate gets the TraceRoot key privately and sets `TRACEROOT_API_KEY` and `TRACEROOT_HOST_URL=https://app.traceroot.ai` in `.env`. Load `.env` with `load_dotenv()` before use. Run tests with `TRACEROOT_ENABLED=false`.
 Gotchas: `.traceroot/` is self-gitignored (holds the key). Still to do: Photon project, then wrap `/chat` in an outer `@observe` span once it exists.
 
+### 2026-12-13 | rcvgonzales | T005 | DONE
+What: Photon round trip proven live on WhatsApp (in via Socket.IO, stub reply delivered). iMessage inbound also works on the shared line; a threaded iMessage reply failed (502), unthreaded dispatched. Findings in `research.md` R2.
+Files: `channels/photon_spike.py`, `research.md`, `tasks.md`.
+Interface: Send with `projects.send_message(spaceId=message.space.id, senderId=message.receivedBy.id, content={type:"text",format:"plain",text})`, header `idempotency-key`, no `parentMessageId`. Env: `PHOTON_API_KEY`, `PHOTON_PROJECT_ID`.
+Gotchas: Attachments untested. SDK `projects.get` breaks; use `list_messages`. Delivery failure shows only in the sent message's `status`/`failure`.
+
+### 2026-12-13 | rcvgonzales | T031 | DONE
+What: `channels/photon.py`: Socket.IO inbound -> `POST {AGENT_API_URL}/chat` (channel `imessage`, also used for WhatsApp) -> reply sent back; `send(user_id, text, image_ref)` for the API to call. Image goes out as a "Screenshot: <url>" link (attachments untested). Run: `python -m channels.photon`.
+Files: `channels/photon.py`, `tests/unit/test_channels.py`, `pyproject.toml` (added python-dotenv, python-socketio[asyncio_client], aiohttp, httpx).
+Interface: `send(user_id, text, image_ref=None)`; `user_id` = the sender's handle and must have messaged us before (raises `LookupError` otherwise). shyam-1905: call `channels.photon.send(...)` for approval requests when `Approval.channel == "imessage"`.
+Gotchas: Cursor is in memory, so a restart skips messages sent while down. Not yet run against the real /chat (T012 still stubs).
+
+### 2026-12-13 | rcvgonzales | T033 | DONE
+What: `channels/web.py`: `POST /web/chat {user_id,text}` forwards with `channel="web"`; `GET /web/messages/{user_id}?after=` returns agent-initiated messages (approval requests, receipts) for the page to poll; `send(user_id, text, image_ref)` is the outbound.
+Files: `channels/web.py`, `tests/unit/test_channels.py`.
+Interface: shyam-1905: `app.include_router(channels.web.router)` in `agent/api.py`; optionally set `channels.web.chat_fn` to the in-process chat handler to avoid the loopback HTTP call. cliu78: the dashboard chat polls `/web/messages/{user_id}`.
+Gotchas: Outbox is in memory (demo scale), lost on restart.
+
+### 2026-12-13 | rcvgonzales | T031 | CHANGED
+What: `channels.photon.send` now sends the text, then tries the image as a real attachment (upload + attachment send); if refused it sends a "Screenshot: <ref>" link. Live: WhatsApp refuses attachments (422 UNSUPPORTED_CONTENT), fallback verified delivered. iMessage attachment not tested.
+Files: `channels/photon.py`, `tests/unit/test_channels.py` (34 tests), `research.md` R2.
+Gotchas: For the fallback to be useful, `image_ref` should be a public URL (e.g. the dashboard screenshot link), not a local path. A local path works for the attachment attempt only. Logs now carry metadata only (P5).
+
+### 2026-12-13 | rcvgonzales | T033 | CHANGED
+What: Web chat no longer trusts a client-sent user ID (review by shyam-1905). `POST /web/session` returns an opaque token; `/web/chat` and `GET /web/messages` need `Authorization: Bearer <token>` and derive the user ID server-side. Routes: `/web/chat {text}`, `/web/messages?after=`. Photon: a failed reply send no longer stops the listener or reruns the agent; replies are parked and resent by `retry_pending`.
+Files: `channels/web.py`, `channels/photon.py`, `tests/unit/test_channels.py`, `uv.lock`.
+Interface: cliu78: dashboard chat calls `/web/session` once, keeps the token, polls `/web/messages`. shyam-1905: use the `user_id` that `/chat` receives (server-derived) when calling `channels.web.send`.
+Gotchas: Sessions and outbox are in memory (lost on restart). Personal WhatsApp is not released by Photon, so attachments fail there; images work only on the iMessage line.
+
+### 2026-12-13 | rcvgonzales | T031 | CHANGED
+What: Image attachment sent to the iMessage line (teammate's number, with their OK): upload + attachment send accepted by Photon, status `dispatched`, no failure. Visual confirmation on the phone still pending.
+Files: `research.md` R2.
+Gotchas: rcvgonzales cannot use their own iMessage (Apple ID issue), so iMessage tests go through a teammate's number.
+
+### 2026-12-13 | rcvgonzales | T031 | DECISION
+What: Screenshots go out as a link in the message text, always. Live tests: iMessage accepts attachments (`dispatched`) but the image never appeared on the teammate's phone (PNG and JPEG); personal WhatsApp refuses them. Real attachments are opt-in with `PHOTON_SEND_ATTACHMENTS=1`, sent in addition to the link.
+Files: `channels/photon.py`, `tests/unit/test_channels.py`, `research.md` R2.
+Interface: unchanged `send(user_id, text, image_ref)`. shyam-1905 and cliu78: pass `image_ref` as a PUBLIC URL (e.g. the dashboard screenshot link). A local path is useless on a phone. Needs a stable screenshot URL from whoever stores screenshots (Supabase Storage public bucket or dashboard route).
+
+### 2026-12-13 13:16 | shyam-1905 | T001 | DONE
+What: Verified every directory in plan.md and existing Python package initializers. Added tracked placeholders for the dashboard, seen/held-out mock variants, and integration/contract tests. Static fixture and empty test directories do not need Python initializers.
+Files: dashboard/.gitkeep, mocksites/variants/{seen,heldout}/.gitkeep, tests/{integration,contract}/.gitkeep, specs/001-cancel-subscription-agent/tasks.md.
+Gotchas: Existing supabase/migrations and infra/smol retained.
+
+### 2026-12-13 13:16 | shyam-1905 | T003 | DONE
+What: Confirmed unchanged config.get(name, default) loads model names, service keys, SUPABASE_DB_URL and MOCKSITE_URL using dummy environment values; checked missing-value failure and default behavior. MOCKSITE_URL already exists in .env.example, so no config change was needed.
+Files: specs/001-cancel-subscription-agent/tasks.md (verification tick only).
+Gotchas: Config CLI checks only its REQUIRED key list; models, DB URL and mock-site URL must also be configured. Checks disabled dotenv loading; no .env or live service access.
+
+### 2026-12-13 13:16 | shyam-1905 | T057 | DONE
+What: Replaced the blank constitution with P1-P5, code-owned policy/verification/ledger changes, hard cap, indefinite approval, fresh-session checks, credential isolation and verified completion.
+Files: .specify/memory/constitution.md, specs/001-cancel-subscription-agent/tasks.md.
+Gotchas: AGENTS.md and plan.md still describe the constitution as blank; those files are outside this task's edit allowlist. Settled decisions and interfaces are unchanged.
+
+### 2026-12-13 13:16 | shyam-1905 | T060 | DONE
+What: Added README with project description, tool roles, quickstart, team table, TraceRoot badge and BuilderBase submission checklist due 17:00 PST. Bench scores remain TODO. Python 3.12 validation: all 21 existing tests pass with TRACEROOT_ENABLED=false and PYTHON_DOTENV_DISABLED=1; directory/config checks pass.
+Files: README.md, specs/001-cancel-subscription-agent/tasks.md.
+Gotchas: Checked https://traceroot.ai/docs and its full documentation: no README badge format found, so used a standard Shields.io TraceRoot badge linking to the docs. BuilderBase submission and benchmark execution are still pending; T053/T058 remain unchecked.
+### 2026-12-13 | shyam-1905 | T019 T020 T027 | DONE
+What: Built approval interrupt/resume node with insert-once approval rows, strict id-bound yes/no decisions, indefinite wait, fresh browser navigation and code rechecks before execution. Added hard-cap offer refusal, within-cap price-bound approval and post-acceptance price update. Verification reloads billing, accepts a site parser, writes full receipts and changes status to cancelled only on code-verified success; failures restore active and notify the user.
+Files: `agent/approval.py`, `agent/verify.py`, `tests/unit/test_approval.py`, `tests/unit/test_verify.py`, task checkboxes.
+Interface: Existing `request_approval(request_id, summary)` and `renewal_is_off(page_text)` retained. Bind `partial(await_approval, services=ApprovalRuntime(...))` into the loop; state needs request_id, subscription_id, summary, screenshot_ref, channel, optional offer={id, price, label}. `resume_command(approval_id, decision)` returns Command; invoke on the same request thread. `postgres_graph(builder, connection_string)` owns PostgresSaver lifetime. `verify_cancellation(request_id, subscription_id, *, ledger, browser, billing_url, send, renewal_state=None)` returns outcome/receipt. Ledger port is get/update/upsert/list_for_request/ensure_approval; get raises KeyError when absent; ensure_approval must insert once atomically. No existing ledger signatures changed.
+Gotchas: Loop/API/production ledger wiring remains with their owners. Deliver approval messages from interrupt payload (summary/screenshot_ref); services.send handles refusal/failure. navigate must stop before confirmation; inspect must parse code-only page facts; execute must be idempotent by approval_id and return True only after confirmed execution. Browser factory must return a fresh session. Never use `runtime` as the partial keyword: LangGraph reserves it. One approval per request/scope; a new attempt after a changed offer requires a new request. Postgres helper tested with a fake saver; no live database/browser/channel/model calls. `TRACEROOT_ENABLED=false uv run pytest -q`: 56 passed (21 existing plus 35 focused tests).
+### 2026-12-13 | shyam-1905 | T011 T024 T025 T059 | DONE
+What: Implemented pure P1 hard-cap, P2 price/offer-bound approval, P3 final-cancel approval and P4 exact-domain checks, plus deterministic page-fact classification. Added simulated card and payment hook; invalid/over-cap charges emit P1 blocks independently of policy. All 74 tests pass offline (including the original 21).
+Files: `agent/policy.py`, `agent/ledger.py` (VirtualCard only), `agent/browser.py` (payment_step only), `tests/unit/test_policy.py`, `tests/unit/test_virtual_card.py`, `specs/001-cancel-subscription-agent/tasks.md`, `memory.md`.
+Interface: Existing Action positional fields and decision classes remain compatible; NeedsApproval now carries kind. check context requires cap, site_domain, current_url (or absolute Action.target_url), request_id and approvals. Approval entries use request_id/scope/status; paid approvals also require amount from the approved offer snapshot (enrich in code, not model output). Action.offer_id binds paid approval scope to offer:<id>. classify_action accepts element_text, target_url, price_text from the price data-testid, offer_id and payment_page. Final-cancel scope is final_cancel.
+Gotchas: VirtualCard(subscription, spent=0) derives its read-only limit from the mutable subscription dict/object cap; refresh that authoritative object before each payment. charge(amount) and payment_step(card, amount) return bool; callers must stop on False. spent is cumulative accounting; the limit applies per charge. Generic paid actions need an offer/action id and approved price. No live integration or persistent card storage added. Run PYTHON_DOTENV_DISABLED=1 TRACEROOT_ENABLED=false uv run pytest -q.
+### 2026-12-13 | shyam-1905 | T012 T018 T021 T028 T039 | DONE
+What: Implemented the FastAPI contracts and injectable LangGraph cancellation loop: plain-code policy, action/event logging, indefinite approval interrupt, fresh-session page recheck, code verification, and pass/fail/stopped_safely outcomes. Phone-only sites stop without changing subscription status; online contact instructions run through policy and the browser. Credential guards reject known values before model prompts, persistence or trace metadata; config no longer loads .env implicitly.
+Files: agent/api.py, agent/loop.py, agent/config.py, tests/contract/test_api.py, tests/integration/test_loop.py, tests/unit/test_credential_leak.py, tasks.md, memory.md.
+Interface: Existing teammate signatures are unchanged. create_app(Service(store, dependency_factory, checkpointer)) injects runtime boundaries; loop.build(checkpointer, dependencies=Dependencies(...)) takes a trusted resolve(observation, proposal)->policy.Action and restore(browser, start_url, proposal) callback. prepare_approval(request_id, summary, action) is an injected loop callback. Supply PostgresSaver in production and include vault credential values in CredentialGuard; process API keys are guarded by default. Store bridge uses existing ledger.client(); events write the schema's type column.
+Gotchas: Browser, adapter and verifier implementations were still stubs at this base. Default /chat cancellation returns 503 until a runtime dependency factory and durable checkpointer are supplied; no production adapter is invented. Track creation remains with T034. Production/runtime and sponsor-network testing were not performed. 42 tests pass with TRACEROOT_ENABLED=false, including all 21 existing tests; new tests use fake storage/browser and scripted models.
+
+### 2026-12-13 | shyam-1905 | PR #8 fix (T012 T018 T021 T028 T039) | DONE
+What: Rebased onto main (after #6 policy, #7 approval, #4). The loop and `/approve` now pass the full policy context: `cap`, `site_domain`, `current_url` (browser URL, falls back to start_url), `request_id` and ledger-backed `approved_rows` (offer approvals carry the offer price as `amount`). Removed the duplicate NeedsApproval gating from `check_policy`. Tests run the real `policy.check`; added a real-policy test (in-domain allow, over-cap Block P1 even with an approved row). 146 tests pass.
+Files: `agent/loop.py`, `agent/api.py`, `tests/integration/test_loop.py`.
+Gotchas: `Dependencies.approved_rows(request_id)` must return approved Approval rows only; never build them from model output.
+
+### 2026-12-13 | rcvgonzales | T035 | CHANGED
+What: `channels/router.py` gives the agent one `send(user_id, text, image_ref) -> bool` that routes `web-...` ids to `channels.web` and everything else to `channels.photon`; failures are logged without content and return False.
+Files: `channels/router.py`, `tests/unit/test_router.py`.
+Interface: shyam-1905: pass `channels.router.send` as the `send` service for `approval.py` / the loop. Review notes on merged #8: (1) no production `dependency_factory` exists yet, so `/chat` cancel raises in a real run (only tests build deps); (2) `services.send(..., None)` never sends the approval screenshot link, so the approval message has no screenshot (PRD wants summary plus screenshot); (3) `send` return value is ignored, so a failed delivery leaves the approval silently unseen.
+Needs: T035 rehearsal (full demo cancel approved from a phone) waits on a real dependency factory (browser, ledger, send).
+
 ### 2026-12-13 13:05 | sumanthvelagala | T009 T010 | CHANGED
 What: Interface stubs for the Notte browser wrapper and the site-adapter base. Types are real (Element, Observation, Action, ActResult, RenewalState); Browser methods raise NotImplementedError until T009 lands.
 Files: `agent/browser.py`, `adapters/base.py`, `agent/__init__.py`, `adapters/__init__.py`.
@@ -114,3 +199,9 @@ Files: `mocksites/server.py`, `mocksites/variants.py`, `tests/integration/test_m
 Interface: run `python -m mocksites.server` (port 8001, `MOCKSITE_PORT`). Sites live at `/<slug>/...` (`/irongym/`). data-testid: `renewal-state`, `renewal-date` (only while on), `access-until`, `plan-price`, `offer-price`, `offer-accept`, `offer-decline`, `confirm-cancel`. Truth API (header `X-Mock-Token` when `MOCK_ADMIN_TOKEN` is set): `GET /api/state?site=&run=` (real status + event log), `POST /api/reset[?site=&run=]`, `GET /api/sites`. Login: `MOCK_USER_EMAIL` / `MOCK_USER_PASSWORD` (defaults in server.py), typed by the agent only as `{{vault:email}}` / `{{vault:password}}` (put them in `.env` as `VAULT_EMAIL` / `VAULT_PASSWORD`). New variants (T037/T038) = add a `Site` in `mocksites/variants.py`.
 Tests: `pytest tests/integration/test_mocksite_irongym.py tests/integration/test_irongym_browser.py` (HTTP flow + full cancel in a real browser through agent/browser.py, ~10 s).
 Needs: shyam-1905, please add `python-multipart` (FastAPI form parsing) and `uvicorn` to `pyproject.toml`; the server needs them.
+
+### 2026-12-13 15:40 | sumanthvelagala | T009 T014, interface fit to merged loop | CHANGED
+What: `agent/browser.py` now matches the merged loop: `observe() -> str` (URL, flags, data-testid MARKERS, ELEMENTS `[B3] button: label | testid | selected/filled/checked`, PAGE TEXT; deterministic, so the before/after-approval comparison works), `act(instruction) -> "ok" | "failed: why"`, `current_url()` (P4). Instructions: `click B3`, `fill I1 {{vault:email}}`, `select S1 Too expensive`, `check C1`, `press Enter`, `goto <url>`; model sentences work too (leading verb + first element id + quoted/vault value, or an exact quoted label). Vague text is refused. Structured API kept as `observe_page()` / `act_action()`. `payment_step()` from main kept. `adapters/irongym.py` + generic `SiteAdapter` glue: `loop_parts(run_id)` gives browser_factory (logged in via vault placeholders), `resolve` (policy.Action from page facts only: real label, href, testid, offer-price marker), `restore`, start/billing URLs, `renewal_is_off`; `renewal_facts` for `verify.verify_cancellation(renewal_state=...)`. Mock site now moves `?run=` into a cookie and redirects to the clean URL.
+Files: `agent/browser.py`, `adapters/base.py`, `adapters/irongym.py`, `mocksites/server.py`, `tests/unit/test_browser_text.py`, `tests/integration/test_loop_irongym.py`.
+Tests: full suite 187 passed. `tests/integration/test_loop_irongym.py` runs shyam-1905's real graph + our browser on IronGym (scripted model): pass with approval + fresh session + code verification; $30 offer vs $20 cap blocked by P1 and never clicked. Manual run with real `gpt-5.4-mini` through `loop.openai_model`: pass in 14 steps, 23 s, site truth cancelled/renewal off/offer not accepted.
+Needs (shyam-1905): (1) `policy.classify_action` marks the FIRST "Cancel membership" button as confirm_cancel (P3 approval asked too early) and does not match "Yes, cancel my membership" (the real final click then passes on the earlier approval). Our resolve tags the final button via `data-testid=confirm-cancel`, but the early match needs a fix in policy.py. (2) `openai_model` system prompt should state the format (`{"instruction": "click B3"}`, one action, ids from ELEMENTS) and the loop should pass the last `act()` result back; the model wasted ~5 steps on vague instructions. (3) `CredentialGuard` does not include `VAULT_*` values. (4) Add `python-multipart`, `uvicorn` to pyproject and `VAULT_EMAIL`, `VAULT_PASSWORD`, `BROWSER_BACKEND` to `.env.example`. T016: `agent/verify.py` was implemented by shyam-1905 on main; our adapter plugs into it via `renewal_facts`.

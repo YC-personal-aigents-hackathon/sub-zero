@@ -31,9 +31,9 @@ def pick(obs, text, role):
 
 
 def step(b, obs, text, role, kind="click", value=None):
-    r = b.act(Action(type=kind, target=pick(obs, text, role).id, value=value))
+    r = b.act_action(Action(type=kind, target=pick(obs, text, role).id, value=value))
     assert r.ok, r.error
-    return b.observe()
+    return b.observe_page()
 
 
 def test_cancel_irongym_end_to_end(base_url):

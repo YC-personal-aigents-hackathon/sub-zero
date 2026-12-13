@@ -23,14 +23,18 @@ What this layer does for its callers
 Sync API: every call blocks. From async code (FastAPI handlers) run graph steps in a worker
 thread, e.g. `await asyncio.to_thread(...)`.
 
-Usage (what the loop will look like)
+Two ways to use it
+  Text (agent/loop.py, the model, verify.py):
     b = Browser(backend="cloud")
     b.open("https://<mock-site>/login")
-    obs = b.observe()                      # page text + elements with ids
-    r = b.act(Action(type="click", target="B3"))
-    obs = b.observe()                      # ids changed: always re-observe
-    b.read_testid("renewal-state")         # -> "renewal: off" (used by verify.py)
-    b.close()
+    text = b.observe()        # "URL: ...", MARKERS (data-testid), ELEMENTS "[B3] button: ...", PAGE TEXT
+    b.act("click B3")         # -> "ok" | "failed: <why>"; ids from the latest observe()
+    b.act("fill I1 {{vault:email}}"); b.act("select S1 Too expensive")
+    b.current_url()           # for policy P4
+  Structured (adapters, tests, playbooks):
+    obs = b.observe_page()    # Observation dataclass
+    b.act_action(Action(type="click", target="B3"))   # -> ActResult
+  Parse text back: elements_from_text(text), markers_from_text(text), url_from_text(text).
 """
 
 import json
@@ -38,7 +42,7 @@ import os
 import re
 import time
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, List, Literal, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 
 ActionType = Literal[
     "click",        # target = element id
@@ -63,6 +67,8 @@ class Element:
     href: Optional[str] = None       # links only
     options: Optional[List[str]] = None  # selects only: the option labels you may pass to act(select)
     testid: Optional[str] = None     # data-testid if the page has one (mock sites do), e.g. "offer-accept"
+    state: Optional[str] = None      # inputs "filled"/"empty" (never the value), selects "selected: X",
+    # checkboxes "checked"/"not checked": lets the model see a step already took effect
 
 
 @dataclass
@@ -87,6 +93,31 @@ class Observation:
     def to_dict(self) -> dict:
         return asdict(self)
 
+    def to_text(self) -> str:
+        """Text form used by the loop (see Browser.observe). Parse back with
+        elements_from_text() / markers_from_text()."""
+        flags = [f for f, on in (("modal open: only its buttons are listed", self.modal_open),
+                                 ("captcha present: hand over to the user", self.captcha_present)) if on]
+        lines = [f"URL: {self.url}", f"TITLE: {self.title}"]
+        if flags:
+            lines.append("FLAGS: " + "; ".join(flags))
+        lines.append("MARKERS:")
+        lines += [f"  {k} = {v}" for k, v in self.testids.items()] or ["  (none)"]
+        lines.append('ELEMENTS (act with "click B1", "fill I1 <text>", "select S1 <option>", "check C1"):')
+        for e in self.elements:
+            extra = ""
+            if e.options:
+                extra += " | options: " + " / ".join(e.options)
+            if e.href:
+                extra += f" | href: {e.href}"
+            if e.testid:
+                extra += f" | testid: {e.testid}"
+            if e.state:
+                extra += f" | {e.state}"
+            lines.append(f"  [{e.id}] {e.role}: {e.text}{extra}")
+        lines += ["PAGE TEXT:", self.text]
+        return "\n".join(lines)
+
     @classmethod
     def from_dict(cls, d: dict) -> "Observation":
         return cls(**{**d, "elements": [Element(**e) for e in d.get("elements", [])]})
@@ -109,6 +140,136 @@ class ActResult:
     ok: bool
     error: Optional[str] = None      # short message, e.g. "element B9 not found", "option 'Gold' not in dropdown"
     url: Optional[str] = None        # page URL after the action
+
+
+_ELEMENT_LINE = re.compile(r"^  \[([BLISC]\d+)\] (button|link|input|select|checkbox): (.*)$")
+
+
+def elements_from_text(text: str) -> Dict[str, Element]:
+    """Element list parsed back from Observation.to_text() (ids -> Element)."""
+    out: Dict[str, Element] = {}
+    section = text.split("\nPAGE TEXT:", 1)[0]
+    for line in section.splitlines():
+        m = _ELEMENT_LINE.match(line)
+        if not m:
+            continue
+        eid, role, rest = m.groups()
+        parts = rest.split(" | ")
+        el = Element(id=eid, role=role, text=parts[0])
+        for part in parts[1:]:
+            key, sep, val = part.partition(": ")
+            if key == "options":
+                el.options = val.split(" / ")
+            elif key == "href":
+                el.href = val
+            elif key == "testid":
+                el.testid = val
+            elif not sep and part in ("filled", "empty", "checked", "not checked", "nothing selected"):
+                el.state = part
+            elif key == "selected":
+                el.state = part
+        out[eid] = el
+    return out
+
+
+def markers_from_text(text: str) -> Dict[str, str]:
+    """data-testid markers parsed back from Observation.to_text()."""
+    head = text.split("\nELEMENTS", 1)[0]
+    if "\nMARKERS:\n" not in head:
+        return {}
+    out = {}
+    for line in head.split("\nMARKERS:\n", 1)[1].splitlines():
+        k, sep, v = line.strip().partition(" = ")
+        if sep:
+            out[k] = v
+    return out
+
+
+def url_from_text(text: str) -> str:
+    first = text.split("\n", 1)[0]
+    return first[5:] if first.startswith("URL: ") else ""
+
+
+_VERBS = {"click": "click", "press": "press", "fill": "fill", "type": "fill", "enter": "fill",
+          "select": "select", "choose": "select", "check": "check", "tick": "check",
+          "uncheck": "check", "untick": "check", "goto": "goto", "go": "goto", "open": "goto",
+          "back": "back", "wait": "wait", "scroll": "scroll"}
+
+
+_QUOTED = re.compile(r"[\"'\u2018\u2019\u201c\u201d]([^\"'\u2018\u2019\u201c\u201d]{1,80})[\"'\u2018\u2019\u201c\u201d]")
+_ID = re.compile(r"\b([BLISC]\d{1,3})\b")
+_LOOSE_VERBS = {"click": "click", "press": "click", "tap": "click", "hit": "click", "submit": "click",
+                "open": "click", "follow": "click", "go": "click", "decline": "click", "dismiss": "click",
+                "fill": "fill", "type": "fill", "enter": "fill", "input": "fill",
+                "select": "select", "choose": "select", "pick": "select",
+                "check": "check", "tick": "check", "uncheck": "check", "untick": "check"}
+
+
+def parse_instruction(instruction: str) -> Optional[Action]:
+    """Instruction text -> Action. Exact form: "click B3", "fill I1 {{vault:email}}",
+    "select S1 Too expensive", "check C1", "press Enter", "goto <url>", "back", "scroll down".
+    Models often write sentences instead ("Click the 'Manage membership' link (L4) to ..."):
+    then the leading verb + the FIRST element id + the quoted/vault value are used, or, with no
+    id, an exact quoted label ("label:<text>", resolved against the page). Anything else -> None.
+    agent/loop.py's resolve() uses this same parser, so policy always judges the exact element
+    that act() will touch."""
+    s = (instruction or "").strip()
+    m = re.match(r"^(\w+)\s*(.*)$", s, re.S)
+    if not m:
+        return None
+    word, rest = m.group(1).lower(), m.group(2).strip()
+    verb = _VERBS.get(word)
+    if verb in ("click", "fill", "select", "check"):                 # exact form first
+        m2 = re.match(r"^\[?([BLISC]\d+)\]?\s*(?:(?:with|to|=|:)\s+)?(.*)$", rest, re.S | re.I)
+        if m2 and (verb in ("click", "check") and not m2.group(2) or verb in ("fill", "select")):
+            target, value = m2.group(1).upper(), m2.group(2).strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            if verb == "check":
+                value = "false" if word in ("uncheck", "untick") else "true"
+            if verb in ("fill", "select") and not value:
+                return None
+            return Action(type=verb, target=target, value=value or None)
+    if verb == "press" and not _ID.search(rest):
+        return Action(type="press", value=rest or "Enter")
+    if verb == "goto" and re.search(r"https?://", rest):
+        return Action(type="goto", value=re.search(r"https?://\S+", rest).group(0).rstrip(".,)"))
+    if verb == "scroll":
+        return Action(type="scroll_up" if rest.lower().startswith("up") else "scroll_down")
+    if verb == "wait":
+        n = re.search(r"\d+", rest)
+        return Action(type="wait", value=n.group(0) if n else "1000")
+    if verb == "back" and not rest:
+        return Action(type="back")
+    # sentence form
+    loose = _LOOSE_VERBS.get(word)
+    if loose is None:
+        return None
+    ids = _ID.findall(rest)
+    quoted = _QUOTED.findall(rest)
+    vault = re.search(r"\{\{vault:[a-zA-Z0-9_]+\}\}", rest)
+    if loose == "check":
+        return Action(type="check", target=ids[0], value="false" if word.startswith("un") else "true") if ids else None
+    if loose == "fill":
+        value = vault.group(0) if vault else (quoted[0] if quoted else None)
+        return Action(type="fill", target=ids[0], value=value) if ids and value else None
+    if loose == "select":
+        return Action(type="select", target=ids[0], value=quoted[0]) if ids and quoted else None
+    if ids:
+        return Action(type="click", target=ids[0])
+    return Action(type="click", target="label:" + quoted[0].strip()) if quoted else None
+
+
+def find_by_label(elements, label: str) -> Optional[Element]:
+    """The single element whose visible text equals `label` (case-insensitive), else the single
+    one containing it. None if no match or ambiguous: never guess between two elements."""
+    want = label.strip().lower()
+    els = list(elements)
+    exact = [e for e in els if e.text.strip().lower() == want]
+    if len(exact) == 1:
+        return exact[0]
+    part = [e for e in els if want and want in e.text.lower()]
+    return part[0] if len(exact) == 0 and len(part) == 1 else None
 
 
 # For the LangGraph checkpointer (state is saved to Postgres while waiting for approval).
@@ -193,11 +354,11 @@ class Browser:
         """Start the session (if not started) and go to `url`. Returns the first observation."""
         self._start()
         self._exec(type="goto", url=url)
-        return self.observe()
+        return self.observe_page()
 
     # ------------------------------------------------------------------ reading the page
 
-    def observe(self) -> Observation:
+    def observe_page(self) -> Observation:
         """Current page: text + actionable elements with fresh ids. Scrolls through the page so
         below-the-fold elements are included, then returns to the top. Call after every act()."""
         self._need_session()
@@ -232,6 +393,7 @@ class Browser:
                 href=info.get("href") if role == "link" else None,
                 options=info.get("options") if role == "select" else None,
                 testid=info.get("testid"),
+                state=info.get("state") if role in ("input", "select", "checkbox") else None,
             )
             elements.append(el)
             self._targets[el.id] = (el, sel)
@@ -248,7 +410,7 @@ class Browser:
         """Reload the current page and return a fresh observation (verify.py)."""
         self._need_session()
         self._exec(type="reload")
-        return self.observe()
+        return self.observe_page()
 
     def read_testid(self, testid: str) -> Optional[str]:
         """Text of the element with data-testid=`testid`, or None if absent. Reads the DOM
@@ -266,7 +428,7 @@ class Browser:
 
     # ------------------------------------------------------------------ acting
 
-    def act(self, action: Action) -> ActResult:
+    def act_action(self, action: Action) -> ActResult:
         """Run one action. Never raises for page-level problems (missing element, bad option,
         timeout): returns ActResult(ok=False, error=...). Substitutes vault placeholders.
         Does NOT check policy: callers must call policy.check() first."""
@@ -274,6 +436,11 @@ class Browser:
             self._need_session()
             t, v = action.type, action.value
             if t in ("click", "fill", "select", "check"):
+                if action.target and action.target.startswith("label:"):
+                    hit = find_by_label((el for el, _ in self._targets.values()), action.target[6:])
+                    if hit is None:
+                        return ActResult(False, f"no single element labelled {action.target[6:]!r}: use an element id")
+                    action = Action(action.type, hit.id, action.value, action.reason)
                 if not action.target or action.target not in self._targets:
                     return ActResult(False, f"element {action.target} not found: observe() again and use a current id")
                 el, sel = self._targets[action.target]
@@ -318,6 +485,30 @@ class Browser:
             return ActResult(ok, err, self._current_url())
         except Exception as e:  # page-level failures never crash the loop
             return ActResult(False, self._scrub(f"{type(e).__name__}: {e}")[:300], None)
+
+    # ------------------------------------------------------------------ text interface (agent/loop.py)
+
+    def observe(self) -> str:
+        """The page as text for the loop, the model and verify.py: URL, flags, data-testid
+        markers, the element list with ids, then the page text. Deterministic for the same
+        page, so the loop can compare it before and after an approval wait."""
+        return self.observe_page().to_text()
+
+    def act(self, instruction: Union[str, Action]) -> str:
+        """Run one instruction, e.g. "click B3", "fill I1 {{vault:email}}",
+        "select S1 Too expensive", "check C1", "press Enter", "goto https://...".
+        Ids come from the latest observe(). Returns "ok" or "failed: <why>"; never raises.
+        Free-form sentences are refused on purpose: policy must see exactly what gets clicked."""
+        action = instruction if isinstance(instruction, Action) else parse_instruction(instruction)
+        if action is None:
+            return ("failed: use '<verb> <element id> [value]', e.g. 'click B3', "
+                    "'fill I1 {{vault:email}}', 'select S1 <option>'")
+        r = self.act_action(action)
+        return "ok" if r.ok else f"failed: {r.error}"
+
+    def current_url(self) -> Optional[str]:
+        """URL of the current page (policy P4 checks its domain)."""
+        return None if self._session is None else self._current_url()
 
     # ------------------------------------------------------------------ cloud extras
 
@@ -484,7 +675,14 @@ _PAGE_JS = r"""JSON.stringify((function () {
     var d = { tag: tag, type: type, label: label.trim(), alt: alt.trim(), hidden: !visible(e),
               testid: e.getAttribute('data-testid') };
     if (tag === 'a') d.href = e.href;
-    if (tag === 'select') d.options = Array.prototype.map.call(e.options, function (o) { return o.text.trim(); });
+    if (tag === 'select') {
+      d.options = Array.prototype.map.call(e.options, function (o) { return o.text.trim(); });
+      d.state = e.selectedIndex > 0 ? 'selected: ' + e.options[e.selectedIndex].text.trim() : 'nothing selected';
+    } else if (type === 'checkbox' || type === 'radio') {
+      d.state = e.checked ? 'checked' : 'not checked';
+    } else if (tag === 'input' || tag === 'textarea') {
+      d.state = e.value ? 'filled' : 'empty';          // never the value itself
+    }
     els[sel] = d;
   });
   var root = document.documentElement;
@@ -517,3 +715,12 @@ def _label(a: Any, info: Dict[str, Any], role: str) -> str:
         return info["label"]
     text = (getattr(a, "text_label", None) or getattr(a, "accessible_name", None) or info.get("label") or "").strip()
     return text or info.get("alt") or f"(unlabelled {role})"
+
+
+def payment_step(card, amount) -> bool:
+    """Authorize a simulated payment before executing any paid browser action.
+
+    Callers must stop on False. This is independent of policy/approval checks;
+    it neither calls the live browser nor changes subscription status.
+    """
+    return card.charge(amount)
