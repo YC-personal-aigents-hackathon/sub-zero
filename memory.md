@@ -284,3 +284,9 @@ Files: `tests/README.md`.
 What: Added `agent/runtime.py` (adapter + Notte cloud browser + OpenAI `MODEL_LOOP` + Postgres checkpointer) and ran the first live end-to-end cancel against https://subzero-mocksites.onrender.com/irongym/: `/chat` "Cancel IronGym" reached a P3 approval after 7 steps, "yes" opened a fresh session, clicked, and verification passed (`renewal-state = renewal: off`), ledger `cancelled`, receipt written. One earlier attempt ended `stopped_safely` ("page changed") after approval; a re-run passed, so it looked transient (mock site state), not reproduced.
 Run: `uv run uvicorn agent.runtime:app --port 8010` (needs .env: OPENAI, NOTTE, SUPABASE_*, SUPABASE_DB_URL, MOCKSITE_URL, VAULT_EMAIL, VAULT_PASSWORD). Seed a row: user_ref `demo-user`, service `IronGym`, price 40, cap 20, site_domain = mock host, adapter `irongym`.
 Gotchas: approval text shows the model's raw instruction ("click B2") instead of plain wording; the agent took 7 steps with repeats (lessons/prompt tuning). The policy treats "Cancel membership" (first step) as confirm_cancel only at the last step.
+
+### 2026-12-13 | shyam-1905 | T046 | DONE
+What: The dashboard lists tracked subscriptions from GET /ledger with a monthly price bar, a hard-cap tick, and the exact amount over the cap. Native disclosures show up to eight recent policy decisions per subscription. The list reloads on subscription changes and window focus, with retry and empty states.
+Files: `dashboard/components/LedgerTable.tsx`, `dashboard/lib/realtime.ts`, `specs/001-cancel-subscription-agent/tasks.md`.
+Interface: `useRealtimeTable(table, onChange)` calls back with the Supabase change payload for inserts, updates, and deletes on the named public table.
+Gotchas: The live agent allows port 3000 by default. Set the agent's `DASHBOARD_ORIGIN` to the dashboard origin when using a different port. The ledger branch's dev server uses 3002.
