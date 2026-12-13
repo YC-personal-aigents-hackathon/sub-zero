@@ -58,6 +58,7 @@ class SiteAdapter:
     login_url: str = ""
     confirm_url: str = ""              # final-confirm page (fallback for restore())
     has_online_route: bool = True      # False for "call us only" variants -> run ends stopped_safely
+    route_url: str = ""                # page that lists how to cancel (phone, chat, email), if any
 
     def __init__(self) -> None:
         self._proposed_at: Dict[str, str] = {}   # instruction -> URL it was proposed on (for restore)
@@ -178,6 +179,30 @@ class SiteAdapter:
         browser.open(f"{self.login_url}{sep}run={run_id}")     # mock sites: pick the account
         return self.login(browser)
 
+    @staticmethod
+    def phone_from(obs) -> Optional[str]:
+        """Pure: the phone number a page lists, from a tel: link first, else a phone-shaped text."""
+        for e in obs.elements:
+            if (e.href or "").lower().startswith("tel:"):
+                digits = re.sub(r"\D", "", e.href[4:])
+                if 7 <= len(digits) <= 15:
+                    return e.text.strip() if re.search(r"\d", e.text) else digits
+        m = re.search(r"(?:\+?1[ -.]?)?\(?\b\d{3}\)?[ -.]\d{3}[ -.]\d{4}\b|\b1-\d{3}-\d{3}-\d{4}\b", obs.text or "")
+        return m.group(0) if m else None
+
+    def phone_finder(self, run_id: str, backend: Optional[str], **kw):
+        """A zero-argument callable for loop.Dependencies.find_phone. Opens one logged-in
+        (vault placeholder) browser on the route page, reads the number by code, closes it."""
+        def find() -> Optional[str]:
+            if not self.route_url:
+                return None
+            b = self.browser_factory(run_id, backend, **kw)
+            try:
+                return self.phone_from(b.open(self.route_url))
+            finally:
+                b.close()
+        return find
+
     def loop_parts(self, run_id: str = "default", backend: Optional[str] = None, **browser_kw) -> dict:
         """The site-specific half of loop.Dependencies."""
         return dict(
@@ -186,6 +211,7 @@ class SiteAdapter:
             restore=self.restore,
             start_url=self.start_url, billing_url=self.billing_url,
             renewal_is_off=self.renewal_is_off, has_online_route=self.has_online_route,
+            find_phone=None if self.has_online_route else self.phone_finder(run_id, backend, **browser_kw),
         )
 
 

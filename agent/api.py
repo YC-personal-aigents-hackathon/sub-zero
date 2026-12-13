@@ -145,11 +145,21 @@ class Service:
         subscription = self.one("subscriptions", id=request["subscription_id"])
         return messages.over_cap_message(subscription["service"], blocks[-1]["action"]["amount"], subscription["cap"])
 
+    def final_reply(self, request_id, result, reply):
+        """Plain-language wording for a finished run; leaves in-progress replies alone."""
+        if result.get("state") != "done" and not result.get("outcome"):
+            return reply
+        request = self.one("cancel_requests", id=request_id)
+        subscription = self.one("subscriptions", id=request["subscription_id"]) if request else None
+        service = (subscription or {}).get("service") or "your subscription"
+        return messages.final_message(service, result.get("outcome"), reply)
+
     def response(self, request_id, result):
         pending = self.pending(request_id)
         reply = pending["summary"] if pending else result.get("reply", "Cancellation is running.")
-        if not pending and result.get("outcome") != "pass":
-            reply = self.over_cap_reply(request_id) or reply
+        if not pending:
+            over = None if result.get("outcome") == "pass" else self.over_cap_reply(request_id)
+            reply = over or self.final_reply(request_id, result, reply)
         return {"reply": reply, "request_id": request_id, "pending_approval": pending}
 
     def approve(self, approval_id, decision, channel):
@@ -200,7 +210,9 @@ class Service:
                 if len(candidates) != 1:
                     raise HTTPException(400, "Name one subscription")
                 s = candidates[0]
-                if parsed.name == "update_cap":
+                if parsed.name == "update_cap" and not (0 <= parsed.cap <= track.MAX_AMOUNT):
+                    reply = "That cap doesn't look right. Please give an amount between $0 and $100,000."
+                elif parsed.name == "update_cap":
                     self.store.update("subscriptions", {"cap": parsed.cap}, id=s["id"])
                     # DB trigger synchronizes the virtual card limit.
                     self.store.insert("events", {"type": "step", "payload": {"action": "update_cap", "subscription_id": s["id"], "cap": parsed.cap}})
