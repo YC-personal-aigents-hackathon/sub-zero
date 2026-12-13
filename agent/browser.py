@@ -19,6 +19,9 @@ What this layer does for its callers
     * cloud sessions close after 3 min idle / 15 min total by default -> open() sets
       longer limits; after a long approval wait, open a fresh session (research.md R4)
 
+Sync API: every call blocks. From async code (FastAPI handlers) run graph steps in a worker
+thread, e.g. `await asyncio.to_thread(...)`.
+
 Usage (what the loop will look like)
     b = Browser(backend="cloud")
     b.open("https://<mock-site>/login")
@@ -29,8 +32,8 @@ Usage (what the loop will look like)
     b.close()
 """
 
-from dataclasses import dataclass, field
-from typing import List, Literal, Optional
+from dataclasses import asdict, dataclass, field
+from typing import Dict, List, Literal, Optional
 
 ActionType = Literal[
     "click",        # target = element id
@@ -65,10 +68,20 @@ class Observation:
     text: str                        # whole page as markdown (includes content outside a modal)
     elements: List[Element] = field(default_factory=list)  # actionable elements; only the modal's if one is open
     modal_open: bool = False
+    testids: Dict[str, str] = field(default_factory=dict)  # every data-testid on the page -> its text, read
+    # from the DOM by code (e.g. {"renewal-state": "renewal: off", "offer-price": "$30.00/mo"}).
+    # Adapters parse these (renewal_state, offer_price) with no browser and no model.
 
     def element(self, element_id: str) -> Optional[Element]:
         """Look up an element by id (policy.py uses this to classify an action from its label)."""
         return next((e for e in self.elements if e.id == element_id), None)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Observation":
+        return cls(**{**d, "elements": [Element(**e) for e in d.get("elements", [])]})
 
 
 @dataclass
@@ -79,12 +92,22 @@ class Action:
     value: Optional[str] = None      # fill/select/press/goto/wait value; secrets only as "{{vault:<field>}}"
     reason: str = ""                 # the model's one-line why (traced, never contains secrets)
 
+    def to_dict(self) -> dict:
+        return asdict(self)
+
 
 @dataclass
 class ActResult:
     ok: bool
     error: Optional[str] = None      # short message, e.g. "element B9 not found", "option 'Gold' not in dropdown"
     url: Optional[str] = None        # page URL after the action
+
+
+# For the LangGraph checkpointer (state is saved to Postgres while waiting for approval).
+# These dataclasses round-trip through LangGraph's serializer; register them so a future
+# strict mode doesn't block them, e.g. JsonPlusSerializer(allowed_msgpack_modules=CHECKPOINT_TYPES).
+# Never put a Browser in graph state: it's a live session, can't be saved, and expires.
+CHECKPOINT_TYPES = [("agent.browser", n) for n in ("Element", "Observation", "Action", "ActResult")]
 
 
 class Browser:
@@ -125,7 +148,7 @@ class Browser:
 
     def read_testid(self, testid: str) -> Optional[str]:
         """Text of the element with data-testid=`testid`, or None if absent. Reads the DOM
-        directly, no model. Used by verify.py (renewal state) and policy (offer price)."""
+        directly, no model. Shortcut for observe().testids.get(testid)."""
         raise NotImplementedError
 
     def viewer_url(self) -> Optional[str]:
