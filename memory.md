@@ -194,3 +194,8 @@ Gotchas: The default uses the actual team graph with a scripted browser and mode
 ### 2026-12-13 | rcvgonzales | T032 | CHANGED
 What: The over-cap contract reply now also works when the price comes only from the page (`price_text`, `amount` is None). New `policy.effective_price(action)` returns the larger of the page price and the model amount (same rule `check` uses for P1); `loop.log_decision` stores it as `action.amount` on every logged row.
 Files: `agent/policy.py` (additive), `agent/loop.py`, `tests/unit/test_policy.py`, `tests/integration/test_offer_guardrail.py`.
+
+### 2026-12-13 | shyam-1905 | PR #15 review follow-up | DONE
+What: Reviewed the normalized price logging fix and restricted the over-cap offer message to P1 blocks specifically caused by exceeding the cap on offer-like actions. Generic payment blocks and invalid-price blocks no longer get mislabeled as monthly offers.
+Files: `agent/api.py`, `AGENTS.md`, `tests/contract/test_agent_api.py`, `memory.md`.
+Interface: `agent/policy.effective_price(action) -> Decimal | None` is now listed for loop/API callers.

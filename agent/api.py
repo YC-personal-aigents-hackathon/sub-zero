@@ -123,8 +123,12 @@ class Service:
 
     def over_cap_reply(self, request_id):
         """Contract text for an offer refused by the hard cap (P1), or None."""
+        offer_kinds = {"offer", "accept", "accept_offer", "upgrade"}
         blocks = [r for r in self.store.rows("action_log", request_id=request_id)
-                  if r.get("policy_result") == "block" and r.get("rule_id") == "P1" and (r.get("action") or {}).get("amount")]
+                  if (r.get("policy_result") == "block" and r.get("rule_id") == "P1"
+                      and r.get("reason") == "Amount exceeds the hard spending cap"
+                      and (r.get("action") or {}).get("kind") in offer_kinds
+                      and (r.get("action") or {}).get("amount"))]
         if not blocks:
             return None
         request = self.one("cancel_requests", id=request_id)
