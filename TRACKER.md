@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-13 23:39 UTC · main at `06583c1 Load and save verified playbooks in the production API (#53) (#58)`_
+_Updated 2026-12-13 23:44 UTC · main at `dd88d01 Track known sites by name only; instant ack for slow requests; longer agent timeout (#59)`_
 
 **Overall: 53/68 tasks done (77%)**
 
@@ -16,10 +16,13 @@ _Updated 2026-12-13 23:39 UTC · main at `06583c1 Load and save verified playboo
 
 | PR | Author | State | Title |
 |---|---|---|---|
-| [#57](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/57) | `rcvgonzales` | unknown | Approval screenshot: save, serve, link in Photon approval (fixes #44) |
+| [#61](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/61) | `rcvgonzales` | mergeable | Speed: low reasoning effort, per-user locks, timing logs |
+| [#60](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/60) | `shyam-1905` | mergeable | Deals intent: chat can search the web for deals (Groupon, ClassPass, promos) |
+| [#57](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/57) | `rcvgonzales` | conflicting | Approval screenshot: save, serve, link in Photon approval (fixes #44) |
 
 ## Recently merged
 
+- [#59](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/59) Phone feedback: Track by name only, instant ack, longer timeout (`rcvgonzales`)
 - [#58](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/58) Load and save verified playbooks in the production API (fixes #53) (`sumanthvelagala`)
 - [#56](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/56) Dashboard: each visitor gets their own user id, approvals and ledger (`sumanthvelagala`)
 - [#55](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/55) Status shortcut: accept 'What is my status?' (#54) (`shyam-1905`)
@@ -29,7 +32,6 @@ _Updated 2026-12-13 23:39 UTC · main at `06583c1 Load and save verified playboo
 - [#48](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/48) Offers carry the page price and a stable UUID offer id (#39, adapter half) (`sumanthvelagala`)
 - [#46](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/46) Polish the Subzero dashboard shell (T068) (`shyam-1905`)
 - [#42](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/42) T023 · Preserve one TraceRoot trace across cancellation approvals (`cliu78`)
-- [#41](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/41) Plain-language final replies for every site outcome (`rcvgonzales`)
 
 ## Next up (not started)
 
