@@ -61,7 +61,7 @@ def test_accepting_offer_keeps_renewal_on(client):
 def test_cannot_skip_to_final_confirm(client):
     login(client, "t3")
     r = client.post("/irongym/cancel/confirm")
-    assert r.url.path == "/irongym/cancel/route"
+    assert r.url.path == "/irongym/cancel/offer"      # sent back to the first step
     assert client.get("/api/state", params={"site": "irongym", "run": "t3"}).json()["renewal"] == "on"
 
 
