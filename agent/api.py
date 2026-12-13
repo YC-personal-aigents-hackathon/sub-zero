@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+import re
+from pathlib import Path
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -12,7 +14,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -48,6 +50,19 @@ class Service:
         self.checkpointer = checkpointer
         self.graphs = {}
         self.lock = RLock()
+        self.shots_dir = Path(os.getenv("SCREENSHOT_DIR", ".screenshots"))
+        self.shots = {}  # request id -> public URL of its approval screenshot
+
+    def save_screenshot(self, request_id, data):
+        """Keep the approval screenshot under an unguessable name and remember its URL."""
+        if not data:
+            return None
+        ext = "png" if data[:4] == b"\x89PNG" else "jpg"
+        name = f"{uuid4().hex}.{ext}"
+        self.shots_dir.mkdir(parents=True, exist_ok=True)
+        (self.shots_dir / name).write_bytes(data)
+        self.shots[request_id] = os.getenv("AGENT_PUBLIC_URL", "").rstrip("/") + "/screenshots/" + name
+        return self.shots[request_id]
 
     def one(self, table, **filters):
         rows = self.store.rows(table, **filters)
@@ -107,7 +122,8 @@ class Service:
                 scope = f"offer:{offer_id}"
             if not self.pending(rid):
                 self.store.insert("approvals", {"id": str(uuid4()), "request_id": rid, "scope": scope,
-                    "summary": self.approval_text(subscription, action), "status": "pending", "channel": request["channel"]})
+                    "summary": self.approval_text(subscription, action), "status": "pending", "channel": request["channel"],
+                    "screenshot_ref": self.shots.get(rid)})
             self.store.update("subscriptions", {"status": "cancel-pending"}, id=subscription["id"])
 
         def approved_rows(rid):
@@ -116,7 +132,8 @@ class Service:
             return [r | ({"amount": offers[r["scope"][6:]]["price"]} if r["scope"].startswith("offer:") and r["scope"][6:] in offers else {})
                     for r in rows]
 
-        deps = replace(deps, approved_rows=approved_rows, record=lambda rid, row: self.store.insert("action_log", row), event=event, update=update, prepare_approval=prepare)
+        deps = replace(deps, approved_rows=approved_rows, record=lambda rid, row: self.store.insert("action_log", row), event=event, update=update, prepare_approval=prepare,
+                       save_screenshot=self.save_screenshot)
         graph = loop.build(self.checkpointer, dependencies=deps)
         self.graphs[request_id] = graph
         return graph
@@ -281,6 +298,15 @@ def create_app(service=None):
     @app.post("/approve")
     def approve(body: ApprovalBody):
         return app.state.service.approve(body.approval_id, body.decision, body.channel)
+
+    @app.get("/screenshots/{name}")
+    def screenshot(name: str):
+        if not re.fullmatch(r"[0-9a-f]{32}\.(?:png|jpg)", name):
+            raise HTTPException(404, "Not found")
+        path = app.state.service.shots_dir / name
+        if not path.is_file():
+            raise HTTPException(404, "Not found")
+        return FileResponse(path, media_type="image/png" if name.endswith("png") else "image/jpeg")
 
     @app.get("/ledger")
     def get_ledger():

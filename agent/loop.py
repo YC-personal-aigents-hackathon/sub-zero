@@ -74,6 +74,9 @@ class Dependencies:
     # Called once, only when the site has no online route, to read the listed phone number
     # (code reads the page; the model never sees it). Failures mean "no number known".
     find_phone: Callable[[], str | None] | None = None
+    # Saves the page image shown to the user with the final approval (FR-013); returns nothing
+    # the model can see. Any failure means the approval goes out without a screenshot.
+    save_screenshot: Callable[[str, bytes], object] | None = None
     has_online_route: bool = True
     contact_instruction: str | None = None
     # Approved approval rows (request_id, scope, status, amount) from the ledger, never from the model.
@@ -243,6 +246,11 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
     @protected
     def prepare(s):
         summary = d.guard.check(s["proposed"]["instruction"])
+        if d.save_screenshot and browser is not None:
+            try:
+                d.save_screenshot(s["request_id"], browser.screenshot())
+            except Exception:
+                pass
         d.prepare_approval(s["request_id"], summary, action_for(s))
         d.update(s["request_id"], {"state": "awaiting_approval"})
         emit(s, "approval_requested", {"summary": summary})

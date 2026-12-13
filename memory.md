@@ -408,3 +408,8 @@ Needs: shyam-1905 to review the loop change and decide whether api/runtime shoul
 ### 2026-12-13 | shyam-1905 | #51 | MITIGATED
 What: Lowered the default loop action limit from 40 to 16 so a non-converging run ends safely before the three-minute demo target. Hitting the limit keeps the outcome `fail` with renewal unverified; it never reports a pass. Per-run overrides are unchanged. The cause of model wandering remains open in issue #51.
 Files: `agent/loop.py`.
+
+## 2026-12-13 rcvgonzales: approval screenshot (issue #44)
+- Built: loop `prepare` calls `Dependencies.save_screenshot(rid, browser.screenshot())` before closing the browser (failure = approval without image). `Service.save_screenshot` stores it under an unguessable name in SCREENSHOT_DIR (default .screenshots, gitignored), remembers the URL, and the approval row gets `screenshot_ref`. New `GET /screenshots/{32 hex}.png|jpg`. Photon appends the link to the approval text.
+- Needs on the deployed agent: set `AGENT_PUBLIC_URL` (public URL of the agent API) so the link works from a phone; without it the link is a relative path. Note the screenshot endpoint is unauthenticated by design (unguessable name); see #47.
+- Files outside my area touched: agent/loop.py, agent/api.py (small, additive). Shyam please review.
