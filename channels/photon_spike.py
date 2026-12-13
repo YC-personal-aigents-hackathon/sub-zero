@@ -91,6 +91,8 @@ async def run() -> None:
         if content["type"] != "text":
             print("FINDINGS non-text content received:", content["type"])
             return
+        # No parentMessageId: a threaded iMessage reply failed with MESSAGE_FAILED (502)
+        # while an unthreaded send to the same space was dispatched.
         text = stub_agent(content["text"])
         out = await photon.projects.send_message(
             SendMessageInput.model_validate({
@@ -99,12 +101,11 @@ async def run() -> None:
                 "body": {
                     "spaceId": message["space"]["id"],
                     "senderId": message["receivedBy"]["id"],
-                    "parentMessageId": message["id"],
                     "content": {"type": "text", "format": "plain", "text": text},
                 },
             })
         )
-        print(f"FINDINGS reply status: {out.status}")
+        print("FINDINGS reply:", json.dumps(out.model_dump(mode="json"))[:300])
 
     @sio.event
     async def connect():
