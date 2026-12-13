@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-13 22:07 UTC · main at `a3f07fc Add tests guide: run single tests, what each proves, notes for eval (#18)`_
+_Updated 2026-12-13 22:07 UTC · main at `ad7db40 Add channels runbook and demo script, document test commands, add CI workflow (#19)`_
 
 **Overall: 37/68 tasks done (54%)**
 
@@ -17,11 +17,11 @@ _Updated 2026-12-13 22:07 UTC · main at `a3f07fc Add tests guide: run single te
 | PR | Author | State | Title |
 |---|---|---|---|
 | [#21](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/21) | `rcvgonzales` | unknown | Photon listener keeps its position across restarts |
-| [#19](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/19) | `rcvgonzales` | unknown | Channels runbook + demo script, test commands in AGENTS.md, CI workflow |
 
 ## Recently merged
 
 - [#20](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/20) T041 and T042 · Review failed seen cases and verify lesson reload (`cliu78`)
+- [#19](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/19) Channels runbook + demo script, test commands in AGENTS.md, CI workflow (`rcvgonzales`)
 - [#18](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/18) Tests guide: how to run each test and what it proves (`rcvgonzales`)
 - [#17](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/17) T058 · Reproduce the public Harbor comparison and separate held-out results (`cliu78`)
 - [#16](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/16) Browser wrapper, site adapters and IronGym mock site (T009, T010, T013, T014) (`sumanthvelagala`)
@@ -30,7 +30,6 @@ _Updated 2026-12-13 22:07 UTC · main at `a3f07fc Add tests guide: run single te
 - [#13](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/13) T022, T030: cancel and offer-guardrail story tests (`rcvgonzales`)
 - [#12](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/12) T008 · Trace cancellation steps, blocks and cap changes safely (`cliu78`)
 - [#11](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/11) T035: outbound channel router (`rcvgonzales`)
-- [#10](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/10) T034: track flow (create subscriptions from chat) (`rcvgonzales`)
 
 ## Next up (not started)
 
