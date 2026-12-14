@@ -63,16 +63,18 @@ def track_subscription(store, user_id: str, parsed: Intent, *, login_link=None) 
     site = _site_for(parsed.service)
     service = site.name if site else parsed.service
     adapter = site.slug if site else _norm(parsed.service)
-    existing = [s for s in store.rows("subscriptions", user_ref=user_id)
+    subscriptions = store.rows("subscriptions", user_ref=user_id)
+    existing = [s for s in subscriptions
                 if s["service"].casefold() == service.casefold() or (site and s.get("adapter") == adapter)]
     if existing:
         s = existing[0]
         reply = (f"You already track {s['service']} ({_money(float(s['monthly_price']))}/mo, cap {_money(float(s['cap']))}). "
                  f'To change the cap say "Set my {s["service"]} cap to $X".')
     else:
+        preferences = {"deals_alerts": False} if any(s.get("deals_alerts") is False for s in subscriptions) else {}
         s = store.insert("subscriptions", {
             "user_ref": user_id, "service": service, "monthly_price": price, "cap": cap,
-            "site_domain": site_domain_for(service), "adapter": adapter, "status": "active",
+            "site_domain": site_domain_for(service), "adapter": adapter, "status": "active", **preferences,
         })
         reply = f"Tracking {service}: {_money(price)}/mo, spending cap {_money(cap)}. Say \"Cancel {service}\" any time."
     if login_link:
