@@ -486,3 +486,7 @@ Files: `agent/api.py`, `agent/intent.py`, `tests/unit/test_chat_followups.py`.
 ### 2026-12-13 | shyam-1905 | #71 secure login links | FIXED
 What: A signed subscription link opens the login form in a fresh browser, even when its dashboard ledger belongs to another visitor. The signed subscription endpoint loads the details for that page. Activity and approval controls still come from the browser’s own ledger.
 Files: \`dashboard/components/SubscriptionDetail.tsx\`, \`dashboard/components/SubscriptionLogin.tsx\`, \`dashboard/lib/api.ts\`, \`specs/001-cancel-subscription-agent/contracts/credentials-api.md\`.
+
+### 2026-12-13 | Codex | PR monitor wrap-up | DONE
+Reviewed/merged #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #68, #70, #72, #73, #74, #75, #76, #77 and #79. Orca also reports #1 merged with 21 tests passing. No open PRs at the 17:00 PST cutoff.
+The #66 branch incorporated #65. Kept both append-only memory entries while reconciling #77 with #79; no conflicts were handed back. Pytest passed for the final #79 and #77 heads and #77's merge commit. Recent Vercel previews failed because the project builds from the repository root instead of `dashboard/`.
