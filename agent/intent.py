@@ -11,6 +11,8 @@ returns something invalid, the result is `unknown` with a clarifying question.
 
 from __future__ import annotations
 
+import difflib
+import inspect
 import json
 import os
 import re
@@ -161,31 +163,53 @@ def openai_classifier(model: Optional[str] = None) -> LLMClassifier:
         "Never output a cap change; cap changes are handled elsewhere."
     )
 
-    def classify(text: str) -> dict:
+    def classify(text: str, known=None) -> dict:
+        context = ""
+        if known:  # the user's own tracked services: lets the model resolve typos and nicknames
+            context = (" The user tracks exactly these subscriptions: " + json.dumps(list(known)[:30]) +
+                       ". If the message refers to one of them, even with a typo, a nickname or a description "
+                       "(for example 'my gym' or 'the yoga one'), return that tracked name exactly as listed as "
+                       "service. If it is ambiguous between several, return unknown. Never invent a service "
+                       "that is not listed unless the user is clearly adding a new one.")
         r = client.chat.completions.create(
             model=model,
             response_format={"type": "json_object"},
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": text}],
+            messages=[{"role": "system", "content": system + context}, {"role": "user", "content": text}],
         )
         return json.loads(r.choices[0].message.content or "{}")
 
     return classify
 
 
-def parse_intent(text: str, classifier: Optional[LLMClassifier] = None) -> Intent:
+def _resolves(name: str, known) -> bool:
+    key = lambda t: re.sub(r"[^a-z0-9]", "", (t or "").lower())
+    keys = [key(k) for k in known]
+    return key(name) in keys or bool(difflib.get_close_matches(key(name), keys, n=1, cutoff=0.8))
+
+
+def parse_intent(text: str, classifier: Optional[LLMClassifier] = None, known=None) -> Intent:
     """Parse one chat message into an Intent. Never raises on model failure."""
     if not text or not text.strip():
         return Intent("unknown", clarification=CLARIFY)
     hit = _rule_parse(text)
-    if hit:
+    if hit and not (classifier and known and hit.service and hit.name in ("cancel", "status", "deals")
+                    and not _resolves(hit.service, known)):
         return hit
+    # Otherwise the rules matched a name the user does not track ("gym doing"): let the model resolve it
+    # against the tracked list, and fall back to the rule result if the model cannot.
     if classifier is not None:
         try:
-            got = _from_dict(classifier(text))
-            if got.name != "unknown":
-                return got
+            try:
+                takes_known = len(inspect.signature(classifier).parameters) > 1
+            except (TypeError, ValueError):
+                takes_known = False
+            got = _from_dict(classifier(text, known) if known and takes_known else classifier(text))
+            if got.name != "unknown" and not (hit and hit.service and not got.service):
+                return got  # a named service the model could not map stays the rule result ("not tracked")
         except Exception:  # model down, bad JSON, etc: fall through to clarify
             pass
+    if hit:
+        return hit
     if re.search(r"\b(?:add|new|track|monitor|watch)\b.*\bsubscriptions?\b|\bsubscriptions?\b.*\b(?:add|new|track|monitor)\b", text, re.I):
         return Intent("unknown", clarification=(
             "Sure. Which service is it, what does it cost per month, and what spending cap do you want? "
