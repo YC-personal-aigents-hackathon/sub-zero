@@ -463,5 +463,5 @@ Tests: Dashboard lint and production build passed. Chromium checks at 1440px and
 
 
 ### 2026-12-13 | shyam-1905 | #66 secure login handoff | DONE
-What: The dashboard reads the subscription-scoped login token from the URL fragment, sends it as a Bearer token only to credential, chat and approval endpoints, and renders the secure link separately from stored chat history.
+What: The dashboard reads the subscription-scoped login token from the URL fragment, keeps the verified grant in tab-scoped session storage, and sends it as a Bearer token only to credential, chat and approval endpoints. Secure links stay out of stored chat history.
 Files: `dashboard/lib/api.ts`, `dashboard/lib/pending.ts`, `dashboard/components/ChatPanel.tsx`, `dashboard/components/ApprovalCard.tsx`, `dashboard/components/SubscriptionLogin.tsx`.

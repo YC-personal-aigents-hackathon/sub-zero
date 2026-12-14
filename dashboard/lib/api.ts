@@ -2,8 +2,36 @@ import type { ChatReply, LoginMetadata, RequestView, Subscription, SubscriptionD
 
 const BASE = process.env.NEXT_PUBLIC_AGENT_API_URL ?? "http://localhost:8010";
 const USER_KEY = "subzero-user-id";
+const LOGIN_GRANTS_KEY = "subzero-login-grants";
 let browserUser: string | undefined;
+let grantsRestored = false;
 const loginGrants = new Map<string, { token: string; service?: string }>();
+
+function restoreLoginGrants() {
+  if (grantsRestored || typeof window === "undefined") return;
+  grantsRestored = true;
+  try {
+    const saved: unknown = JSON.parse(window.sessionStorage.getItem(LOGIN_GRANTS_KEY) ?? "{}");
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return;
+    for (const [id, value] of Object.entries(saved)) {
+      if (value && typeof value === "object" && "token" in value && typeof value.token === "string" &&
+          "service" in value && typeof value.service === "string") {
+        loginGrants.set(id, { token: value.token, service: value.service });
+      }
+    }
+  } catch {
+    // Credentials still work from the signed URL if session storage is unavailable.
+  }
+}
+
+function rememberLoginGrant(id: string, token: string, service: string) {
+  loginGrants.set(id, { token, service });
+  try {
+    window.sessionStorage.setItem(LOGIN_GRANTS_KEY, JSON.stringify(Object.fromEntries(loginGrants)));
+  } catch {
+    // Keep the grant in memory for this page when session storage is unavailable.
+  }
+}
 
 function tokenFromLink(id: string): string | undefined {
   if (typeof window === "undefined") return;
@@ -17,10 +45,12 @@ function tokenFromLink(id: string): string | undefined {
 }
 
 function tokenForSubscription(id: string): string | undefined {
+  restoreLoginGrants();
   return loginGrants.get(id)?.token ?? tokenFromLink(id);
 }
 
 function tokenForText(text: string): string | undefined {
+  restoreLoginGrants();
   const normalized = text.toLocaleLowerCase();
   const matches = [...loginGrants.values()].filter((grant) => grant.service &&
     normalized.includes(grant.service.toLocaleLowerCase()));
@@ -82,7 +112,7 @@ const subscriptionPath = (id: string) => `/subscriptions/${encodeURIComponent(id
 export async function getSubscription(id: string): Promise<SubscriptionDetails> {
   const token = tokenForSubscription(id);
   const details = await call<SubscriptionDetails>(subscriptionPath(id), { cache: "no-store" }, token);
-  if (token) loginGrants.set(id, { token, service: details.service });
+  if (token) rememberLoginGrant(id, token, details.service);
   return details;
 }
 
