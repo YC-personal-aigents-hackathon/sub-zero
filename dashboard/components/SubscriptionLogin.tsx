@@ -8,13 +8,14 @@ import type { Subscription, SubscriptionDetails } from "@/lib/types";
 import { Icon } from "./Icons";
 
 export default function SubscriptionLogin({
-  subscription, onChange,
+  subscription, initialDetails, onChange,
 }: {
   subscription: Subscription;
+  initialDetails?: SubscriptionDetails;
   onChange: () => void;
 }) {
   const { id } = subscription;
-  const [details, setDetails] = useState<SubscriptionDetails>();
+  const [details, setDetails] = useState(initialDetails);
   const [loadError, setLoadError] = useState<"unavailable" | "retry" | "secure">();
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState(false);
@@ -26,6 +27,7 @@ export default function SubscriptionLogin({
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
 
   useEffect(() => {
+    if (initialDetails && revision === 0) return;
     let active = true;
     void getSubscription(id).then((result) => {
       if (!active) return;
@@ -37,7 +39,7 @@ export default function SubscriptionLogin({
         error instanceof AgentApiError && error.status === 403 ? "secure" : "retry");
     });
     return () => { active = false; };
-  }, [id, revision]);
+  }, [id, initialDetails, revision]);
 
   const service = details?.service ?? subscription.service;
   const saved = details ? details.has_credentials : subscription.has_credentials;
