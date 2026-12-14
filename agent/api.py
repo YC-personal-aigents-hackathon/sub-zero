@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import hmac
 import logging
+import difflib
 import os
 import secrets
 import time
@@ -441,12 +442,11 @@ class Service:
             elif parsed.name == "status":
                 rows = self.subscriptions(body.user_id)
                 if parsed.service:
-                    rows = [s for s in rows if s["service"].casefold() == parsed.service.casefold()]
+                    rows = _match_service(rows, parsed.service)
                 reply = self.status_reply(rows, parsed.service)
             elif parsed.name == "deals":
                 subscriptions = self.store.rows("subscriptions", user_ref=body.user_id)
-                matches = [r for r in subscriptions if parsed.service and
-                           r["service"].casefold() == parsed.service.casefold()]
+                matches = _match_service(subscriptions, parsed.service) if parsed.service else []
                 one = matches[0] if len(matches) == 1 else None
                 service = parsed.service
                 if not service and len(subscriptions) == 1:
@@ -455,7 +455,7 @@ class Service:
                 reply = deals.find(body.text, service, one and one["monthly_price"], one and one["cap"])
             elif parsed.name in {"cancel", "update_cap"}:
                 candidates = self.store.rows("subscriptions", user_ref=body.user_id)
-                candidates = [s for s in candidates if not parsed.service or s["service"].casefold() == parsed.service.casefold()]
+                candidates = _match_service(candidates, parsed.service) if parsed.service else candidates
                 if not candidates:
                     raise HTTPException(404, "Unknown subscription")
                 if len(candidates) != 1:
@@ -561,6 +561,18 @@ def _answer_pending_track(service_obj, user_id, text):
     else:
         cap = first
     return intent.Intent("track", service=service, monthly_price=price, cap=cap)
+
+
+def _match_service(rows, name):
+    """Rows whose service matches the typed name: exact (ignoring case, spaces, punctuation), else the single
+    closest one when the typo is small ("puslsebox" -> PulseBox). Unknown names still match nothing."""
+    key = lambda t: re.sub(r"[^a-z0-9]", "", (t or "").lower())
+    want = key(name)
+    exact = [r for r in rows if key(r["service"]) == want]
+    if exact or not want:
+        return exact
+    close = difflib.get_close_matches(want, [key(r["service"]) for r in rows], n=1, cutoff=0.8)
+    return [r for r in rows if close and key(r["service"]) == close[0]][:1]
 
 
 _classifier = None
