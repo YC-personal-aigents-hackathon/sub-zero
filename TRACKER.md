@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-14 00:05 UTC · main at `2ba4ce6 Persist Notte replay links on completed cancellation runs (#64)`_
+_Updated 2026-12-14 00:09 UTC · main at `86bee84 Default loop reasoning effort to medium (low broke live cancels) (#68)`_
 
 **Overall: 53/68 tasks done (77%)**
 
@@ -21,6 +21,7 @@ _Updated 2026-12-14 00:05 UTC · main at `2ba4ce6 Persist Notte replay links on 
 
 ## Recently merged
 
+- [#68](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/68) Default loop reasoning effort to medium (low broke live cancels) (`shyam-1905`)
 - [#64](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/64) Save replay links for completed cancellation runs (`shyam-1905`)
 - [#63](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/63) Charge the virtual card before paid browser actions (`shyam-1905`)
 - [#62](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/62) Render: redeploy mock sites only when mocksites/ changes (`shyam-1905`)
@@ -30,7 +31,6 @@ _Updated 2026-12-14 00:05 UTC · main at `2ba4ce6 Persist Notte replay links on 
 - [#58](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/58) Load and save verified playbooks in the production API (fixes #53) (`sumanthvelagala`)
 - [#57](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/57) Approval screenshot: save, serve, link in Photon approval (fixes #44) (`rcvgonzales`)
 - [#56](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/56) Dashboard: each visitor gets their own user id, approvals and ledger (`sumanthvelagala`)
-- [#55](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/55) Status shortcut: accept 'What is my status?' (#54) (`shyam-1905`)
 
 ## Next up (not started)
 
