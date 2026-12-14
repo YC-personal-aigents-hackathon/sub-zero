@@ -465,3 +465,8 @@ Tests: Dashboard lint and production build passed. Chromium checks at 1440px and
 ### 2026-12-13 | shyam-1905 | #66 secure login handoff | DONE
 What: The dashboard reads the subscription-scoped login token from the URL fragment, keeps the verified grant in tab-scoped session storage, and sends it as a Bearer token only to credential, chat and approval endpoints. Secure links stay out of stored chat history.
 Files: `dashboard/lib/api.ts`, `dashboard/lib/pending.ts`, `dashboard/components/ChatPanel.tsx`, `dashboard/components/ApprovalCard.tsx`, `dashboard/components/SubscriptionLogin.tsx`.
+### 2026-12-13 | shyam-1905 | Subscription credentials | DONE
+What: The agent API manages per-subscription logins in Notte. Supabase stores only login metadata and the vault reference for this feature. Subscription-scoped signed links authorize the credentials API. The browser resolves login placeholders only at the saved origin and keeps the environment fallback for demo accounts. The chat guard intercepts labelled passwords before intent parsing. Tracking asks for any missing price or cap.
+Files: `agent/api.py`, `agent/vault.py`, `agent/credential_access.py`, `agent/browser.py`, `supabase/migrations/0003_subscription_credentials.sql`, and `contracts/credentials-api.md`.
+Verified: Offline API, chat, browser, and approval tests. The live check created a temporary subscription via chat, put and replaced a throwaway login, confirmed it directly in Notte, and deleted the vault and row.
+Needs: The dashboard redesign owns the secure form and must intercept password-labelled chat before recording the transcript. Apply migration 0003's column grants to the hosted project. The four nullable columns were already present.

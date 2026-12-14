@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-14 00:09 UTC · main at `86bee84 Default loop reasoning effort to medium (low broke live cancels) (#68)`_
+_Updated 2026-12-14 00:18 UTC · main at `672f151 Store subscription logins in the Notte vault (#65)`_
 
 **Overall: 53/68 tasks done (77%)**
 
@@ -17,11 +17,11 @@ _Updated 2026-12-14 00:09 UTC · main at `86bee84 Default loop reasoning effort 
 | PR | Author | State | Title |
 |---|---|---|---|
 | [#66](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/66) | `shyam-1905` | unknown | Redesign the subscription dashboard and agent chat |
-| [#65](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/65) | `shyam-1905` | unknown | Store subscription logins in the Notte vault |
 
 ## Recently merged
 
 - [#68](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/68) Default loop reasoning effort to medium (low broke live cancels) (`shyam-1905`)
+- [#65](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/65) Store subscription logins in the Notte vault (`shyam-1905`)
 - [#64](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/64) Save replay links for completed cancellation runs (`shyam-1905`)
 - [#63](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/63) Charge the virtual card before paid browser actions (`shyam-1905`)
 - [#62](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/62) Render: redeploy mock sites only when mocksites/ changes (`shyam-1905`)
@@ -30,7 +30,6 @@ _Updated 2026-12-14 00:09 UTC · main at `86bee84 Default loop reasoning effort 
 - [#59](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/59) Phone feedback: Track by name only, instant ack, longer timeout (`rcvgonzales`)
 - [#58](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/58) Load and save verified playbooks in the production API (fixes #53) (`sumanthvelagala`)
 - [#57](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/57) Approval screenshot: save, serve, link in Photon approval (fixes #44) (`rcvgonzales`)
-- [#56](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/56) Dashboard: each visitor gets their own user id, approvals and ledger (`sumanthvelagala`)
 
 ## Next up (not started)
 

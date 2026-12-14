@@ -12,7 +12,9 @@ Request: `{ "approval_id": str, "decision": "approved"|"declined", "channel": st
 Used by the dashboard button fallback. Same effect as a chat "YES".
 
 ## GET /ledger
-Response: `[ { id, service, monthly_price, cap, status, history[] } ]`
+Response: `[ { id, service, monthly_price, cap, status, history[], site_url, login_username, has_credentials } ]`
+
+Subscription detail and login management use the [credentials API](credentials-api.md).
 
 ## GET /requests/{id}
 Response: state, outcome, receipt (if done), trace_url, recording_url.

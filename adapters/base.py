@@ -167,11 +167,20 @@ class SiteAdapter:
         instruction = str((proposal or {}).get("instruction", ""))
         browser.open(self._proposed_at.get(instruction) or self.confirm_url or start_url)
 
-    def browser_factory(self, run_id: str = "default", backend: Optional[str] = None, **kw):
+    def browser_factory(self, run_id: str = "default", backend: Optional[str] = None, *, require_login=False, **kw):
         """A new Browser, logged in through vault placeholders (VAULT_EMAIL / VAULT_PASSWORD)."""
         from agent.browser import Browser
+        from agent.vault import LoginRequired
+
         b = Browser(backend=backend or os.getenv("BROWSER_BACKEND", "local"), **kw)
-        self.login_with_run(b, run_id)
+        try:
+            if require_login and not b.has_login_for(self.login_url):
+                raise LoginRequired()
+            if not self.login_with_run(b, run_id) and require_login:
+                raise LoginRequired()
+        except Exception:
+            b.close()
+            raise
         return b
 
     def login_with_run(self, browser: "Browser", run_id: str) -> bool:
