@@ -24,7 +24,8 @@ function useDashboardState() {
 
   useEffect(() => {
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 10_000);
+    return () => { window.removeEventListener("focus", refresh); window.clearInterval(timer); };
   }, [refresh]);
 
   useEffect(() => {

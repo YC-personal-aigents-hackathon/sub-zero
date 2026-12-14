@@ -94,7 +94,7 @@ async function call<T>(path: string, init?: RequestInit, token?: string): Promis
   const headers = new Headers(init?.headers);
   if (!headers.has("content-type")) headers.set("content-type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const res = await fetch(`${BASE}${path}`, { ...init, headers });
+  const res = await fetch(`${BASE}${path}`, { cache: "no-store", ...init, headers });
   if (!res.ok) throw new AgentApiError((await res.json().catch(() => ({}))).detail ?? `Request failed (${res.status})`, res.status);
   return res.json();
 }
