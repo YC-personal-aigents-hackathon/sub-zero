@@ -1,12 +1,12 @@
 # Team tracker
 
-_Updated 2026-12-14 00:22 UTC · main at `a906d10 Redesign the subscription dashboard and agent chat (#66)`_
+_Updated 2026-12-14 00:30 UTC · main at `afe1288 Add read-only subscription deal monitor (#72)`_
 
-**Overall: 53/68 tasks done (77%)**
+**Overall: 54/69 tasks done (78%)**
 
 | Owner | Area | Done | In review | To do |
 |---|---|---|---|---|
-| `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup, Next.js web dashboard and web chat | 25/27 | 0 | 2 |
+| `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup, Next.js web dashboard and web chat | 26/28 | 0 | 2 |
 | `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | 12/16 | 0 | 4 |
 | `rcvgonzales` | Photon and web channels, intent parsing, tests | 11/12 | 0 | 1 |
 | `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer | 5/11 | 0 | 6 |
@@ -19,6 +19,7 @@ _Updated 2026-12-14 00:22 UTC · main at `a906d10 Redesign the subscription dash
 
 ## Recently merged
 
+- [#72](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/72) Add read-only subscription deal monitor (`shyam-1905`)
 - [#70](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/70) Live benchmark: 12 mock sites, baseline vs improved, README score (`shyam-1905`)
 - [#68](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/68) Default loop reasoning effort to medium (low broke live cancels) (`shyam-1905`)
 - [#66](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/66) Redesign the subscription dashboard and agent chat (`shyam-1905`)
@@ -28,7 +29,6 @@ _Updated 2026-12-14 00:22 UTC · main at `a906d10 Redesign the subscription dash
 - [#62](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/62) Render: redeploy mock sites only when mocksites/ changes (`shyam-1905`)
 - [#61](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/61) Speed: low reasoning effort, per-user locks, timing logs (`rcvgonzales`)
 - [#60](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/60) Deals intent: chat can search the web for deals (Groupon, ClassPass, promos) (`shyam-1905`)
-- [#59](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/59) Phone feedback: Track by name only, instant ack, longer timeout (`rcvgonzales`)
 
 ## Next up (not started)
 
