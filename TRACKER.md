@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-13 23:59 UTC · main at `d617775 fix(agent): charge the virtual card before paid browser actions (#63)`_
+_Updated 2026-12-14 00:05 UTC · main at `2ba4ce6 Persist Notte replay links on completed cancellation runs (#64)`_
 
 **Overall: 53/68 tasks done (77%)**
 
@@ -18,10 +18,10 @@ _Updated 2026-12-13 23:59 UTC · main at `d617775 fix(agent): charge the virtual
 |---|---|---|---|
 | [#66](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/66) | `shyam-1905` | unknown | Redesign the subscription dashboard and agent chat |
 | [#65](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/65) | `shyam-1905` | unknown | Store subscription logins in the Notte vault |
-| [#64](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/64) | `shyam-1905` | unknown | Save replay links for completed cancellation runs |
 
 ## Recently merged
 
+- [#64](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/64) Save replay links for completed cancellation runs (`shyam-1905`)
 - [#63](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/63) Charge the virtual card before paid browser actions (`shyam-1905`)
 - [#62](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/62) Render: redeploy mock sites only when mocksites/ changes (`shyam-1905`)
 - [#61](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/61) Speed: low reasoning effort, per-user locks, timing logs (`rcvgonzales`)
@@ -31,7 +31,6 @@ _Updated 2026-12-13 23:59 UTC · main at `d617775 fix(agent): charge the virtual
 - [#57](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/57) Approval screenshot: save, serve, link in Photon approval (fixes #44) (`rcvgonzales`)
 - [#56](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/56) Dashboard: each visitor gets their own user id, approvals and ledger (`sumanthvelagala`)
 - [#55](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/55) Status shortcut: accept 'What is my status?' (#54) (`shyam-1905`)
-- [#52](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/52) Cap the loop at 16 steps (#51) (`shyam-1905`)
 
 ## Next up (not started)
 
