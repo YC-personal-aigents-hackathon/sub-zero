@@ -46,7 +46,11 @@ function tokenFromLink(id: string): string | undefined {
 
 function tokenForSubscription(id: string): string | undefined {
   restoreLoginGrants();
-  return loginGrants.get(id)?.token ?? tokenFromLink(id);
+  return tokenFromLink(id) ?? loginGrants.get(id)?.token;
+}
+
+export function hasSubscriptionLoginGrant(id: string): boolean {
+  return Boolean(tokenForSubscription(id));
 }
 
 function tokenForText(text: string): string | undefined {
