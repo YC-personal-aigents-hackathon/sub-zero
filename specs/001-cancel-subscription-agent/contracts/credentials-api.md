@@ -58,7 +58,7 @@ Returns `204` with an empty body. The credential is removed from Notte and the n
 
 Validation errors return `400` with fixed text. A missing or mismatched bearer token on an existing subscription returns `403`. An unknown subscription returns `404`. Vault failures return `502` with a fixed description.
 
-`GET /ledger` retains its existing shape and adds `site_url`, `login_username`, and `has_credentials` to each row. This demo endpoint still has its existing user filtering and visibility. The dashboard should obtain login metadata through the API. Migration `0003_subscription_credentials.sql` limits direct dashboard reads of `subscriptions` to the original columns.
+`GET /ledger` retains its original public shape and omits all login metadata. It remains readable without authentication for the demo dashboard. Use the signed `GET /subscriptions/{id}` endpoint to read login metadata. Migration `0003_subscription_credentials.sql` limits direct dashboard reads of `subscriptions` to the original columns.
 
 ## Password handling in the dashboard
 

@@ -65,9 +65,11 @@ def test_put_get_replace_and_delete(credentials, caplog, capsys):
     ledger = client.get("/ledger")
     assert detail.json() == initial.json() | put_body | {"site_url": "https://site.test"}
     assert ledger.json()[0] == {
-        **{key: value for key, value in detail.json().items() if key != "credentials_updated_at"},
-        "history": [],
+        "id": "gym", "service": "IronGym", "monthly_price": 40, "cap": 20,
+        "status": "active", "history": [],
     }
+    assert not ({"site_url", "login_username", "has_credentials", "credentials_updated_at"}
+                & set(ledger.json()[0]))
     first_vault = store.rows("subscriptions")[0]["vault_id"]
     assert provider.saved[first_vault] == {"https://site.test": {"email": "test@example.com", "password": PASSWORD}}
     replacement = " keep leading and trailing spaces "

@@ -12,6 +12,8 @@ from typing import Callable, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from agent import approval, config, policy, trace, verify
+from agent.browser import payment_step
+from agent.ledger import VirtualCard
 from agent.vault import LoginRequired
 
 
@@ -79,6 +81,9 @@ class Dependencies:
     # Called once, only when the site has no online route, to read the listed phone number
     # (code reads the page; the model never sees it). Failures mean "no number known".
     find_phone: Callable[[], str | None] | None = None
+    # Saves the page image shown to the user with the final approval (FR-013); returns nothing
+    # the model can see. Any failure means the approval goes out without a screenshot.
+    save_screenshot: Callable[[str, bytes], object] | None = None
     has_online_route: bool = True
     contact_instruction: str | None = None
     # Approved approval rows (request_id, scope, status, amount) from the ledger, never from the model.
@@ -280,6 +285,11 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
     @protected
     def prepare(s):
         summary = d.guard.check(s["proposed"]["instruction"])
+        if d.save_screenshot and browser is not None:
+            try:
+                d.save_screenshot(s["request_id"], browser.screenshot())
+            except Exception:
+                pass
         d.prepare_approval(s["request_id"], summary, action_for(s))
         d.update(s["request_id"], {"state": "awaiting_approval"})
         emit(s, "approval_requested", {"summary": summary})
@@ -322,6 +332,19 @@ def build(checkpointer=None, *, dependencies: Dependencies | None = None):
         if isinstance(decision, policy.NeedsApproval) and not s.get("approved"):
             return {"route": "prepare"}
         d.guard.check(s["proposed"])
+        amount = policy.effective_price(action)
+        paid = (action.kind in {"accept", "accept_offer", "offer", "pay", "upgrade"}
+                or action.payment_page or action.price_text is not None or bool(amount)
+                or (isinstance(decision, policy.NeedsApproval) and decision.rule_id == "P2"))
+        if paid:
+            card = VirtualCard(s["context"])
+            if not payment_step(card, amount):
+                reason = ("The virtual card declined the charge because the price is missing or invalid."
+                          if amount is None else "The virtual card declined the charge because it exceeds the spending cap.")
+                emit(s, "block", {"action": "virtual_card", "rule_id": "P1", "reason": reason})
+                return finish(s, "stopped_safely", reason)
+            emit(s, "step", {"action": "virtual_card", "amount": str(amount),
+                             "message": f"Simulated card charged ${amount}."})
         action_result = d.guard.check(browser.act(s["proposed"]["instruction"]))
         emit(s, "step", {"executed": action.kind})
         # The production wrapper returns "ok" or "failed: …". Treat legacy

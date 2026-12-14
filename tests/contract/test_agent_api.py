@@ -26,8 +26,7 @@ def test_ledger_items_have_contract_fields(tmp_path):
     items = client.get("/ledger").json()
     assert isinstance(items, list) and items
     for item in items:
-        assert set(item) == {"id", "service", "monthly_price", "cap", "status", "history",
-                             "site_url", "login_username", "has_credentials"}
+        assert set(item) == {"id", "service", "monthly_price", "cap", "status", "history"}
         assert item["status"] in {"active", "cancel-pending", "cancelled"}
         assert isinstance(item["history"], list)
     assert items[0]["history"], "the cancel attempt shows up in history"
