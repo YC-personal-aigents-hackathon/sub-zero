@@ -675,3 +675,9 @@ details[open] .run-chevron { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+.cap-control{margin-top:16px;display:grid;gap:6px;max-width:320px}
+.cap-control label{font-size:.875rem;color:var(--muted)}
+.cap-control-row{display:flex;gap:8px}
+.cap-control input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit}
+.cap-control-note{margin:0;font-size:.8125rem;color:var(--muted)}

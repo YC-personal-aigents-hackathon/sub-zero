@@ -9,6 +9,7 @@ import ApprovalCard from "./ApprovalCard";
 import { useDashboard } from "./DashboardProvider";
 import { Icon } from "./Icons";
 import Replays from "./Replays";
+import SpendingCapControl from "./SpendingCapControl";
 import SubscriptionLogin from "./SubscriptionLogin";
 import { CapMeter, SubscriptionStatus } from "./SubscriptionFacts";
 import Timeline from "./Timeline";
@@ -64,6 +65,7 @@ export default function SubscriptionDetail({ params }: { params: Promise<{ id: s
             <div>
               <p className="detail-price"><strong>{money.format(subscription.monthly_price)}</strong> / month</p>
               <CapMeter subscription={subscription} />
+              {ledgerSubscription && <SpendingCapControl key={subscription.cap} subscription={subscription} onChange={refresh} />}
             </div>
           </header>
           {ledgerSubscription && <>
