@@ -474,3 +474,7 @@ Needs: The dashboard redesign owns the secure form and must intercept password-l
 ### 2026-12-13 | shyam-1905 | Deal monitor | DONE
 
 The API checks active subscriptions for cheaper monthly offers and sends new results through the channel router. It claims checks in Supabase, stores a normalized hash, and supports chat opt-out and a rate-limited demo trigger. Applied migration 0004 to hosted Supabase and verified the new columns through SQL and the service-role API.
+
+### 2026-12-13 | shyam-1905 | #71 secure login links | FIXED
+What: A signed subscription link opens the login form in a fresh browser, even when its dashboard ledger belongs to another visitor. The signed subscription endpoint loads the details for that page. Activity and approval controls still come from the browser’s own ledger.
+Files: \`dashboard/components/SubscriptionDetail.tsx\`, \`dashboard/components/SubscriptionLogin.tsx\`, \`dashboard/lib/api.ts\`, \`specs/001-cancel-subscription-agent/contracts/credentials-api.md\`.

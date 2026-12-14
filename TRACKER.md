@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-14 00:44 UTC · main at `23239be Keep the scripted Harbor adapters in our repo (not an agent) + patch for upstream PR #5 (#74)`_
+_Updated 2026-12-14 00:51 UTC · main at `bc7a4c0 Open signed subscription login links in a fresh browser (#76)`_
 
 **Overall: 54/69 tasks done (78%)**
 
@@ -16,9 +16,12 @@ _Updated 2026-12-14 00:44 UTC · main at `23239be Keep the scripted Harbor adapt
 
 | PR | Author | State | Title |
 |---|---|---|---|
+| [#77](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/77) | `shyam-1905` | unknown | Dashboard: raise or lower a spending cap from the subscription page |
 
 ## Recently merged
 
+- [#76](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/76) Open signed subscription login links in a fresh browser (`shyam-1905`)
+- [#75](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/75) Photon: optional PHOTON_DEMO_USER so phone chat and the dashboard share subscriptions (`shyam-1905`)
 - [#74](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/74) Keep the scripted Harbor adapters in our repo (not an agent) + patch for upstream PR #5 (`shyam-1905`)
 - [#73](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/73) Docs: scripted Harbor results are not an agent score (`shyam-1905`)
 - [#72](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/72) Add read-only subscription deal monitor (`shyam-1905`)
@@ -27,8 +30,6 @@ _Updated 2026-12-14 00:44 UTC · main at `23239be Keep the scripted Harbor adapt
 - [#66](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/66) Redesign the subscription dashboard and agent chat (`shyam-1905`)
 - [#65](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/65) Store subscription logins in the Notte vault (`shyam-1905`)
 - [#64](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/64) Save replay links for completed cancellation runs (`shyam-1905`)
-- [#63](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/63) Charge the virtual card before paid browser actions (`shyam-1905`)
-- [#62](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/62) Render: redeploy mock sites only when mocksites/ changes (`shyam-1905`)
 
 ## Next up (not started)
 
