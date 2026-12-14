@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-14 00:44 UTC · main at `23239be Keep the scripted Harbor adapters in our repo (not an agent) + patch for upstream PR #5 (#74)`_
+_Updated 2026-12-14 00:49 UTC · main at `48b072f Photon: optional PHOTON_DEMO_USER maps paired phones to the dashboard user (#75)`_
 
 **Overall: 54/69 tasks done (78%)**
 
@@ -16,9 +16,11 @@ _Updated 2026-12-14 00:44 UTC · main at `23239be Keep the scripted Harbor adapt
 
 | PR | Author | State | Title |
 |---|---|---|---|
+| [#76](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/76) | `shyam-1905` | unknown | Open signed subscription login links in a fresh browser |
 
 ## Recently merged
 
+- [#75](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/75) Photon: optional PHOTON_DEMO_USER so phone chat and the dashboard share subscriptions (`shyam-1905`)
 - [#74](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/74) Keep the scripted Harbor adapters in our repo (not an agent) + patch for upstream PR #5 (`shyam-1905`)
 - [#73](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/73) Docs: scripted Harbor results are not an agent score (`shyam-1905`)
 - [#72](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/72) Add read-only subscription deal monitor (`shyam-1905`)
@@ -28,7 +30,6 @@ _Updated 2026-12-14 00:44 UTC · main at `23239be Keep the scripted Harbor adapt
 - [#65](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/65) Store subscription logins in the Notte vault (`shyam-1905`)
 - [#64](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/64) Save replay links for completed cancellation runs (`shyam-1905`)
 - [#63](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/63) Charge the virtual card before paid browser actions (`shyam-1905`)
-- [#62](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/62) Render: redeploy mock sites only when mocksites/ changes (`shyam-1905`)
 
 ## Next up (not started)
 
