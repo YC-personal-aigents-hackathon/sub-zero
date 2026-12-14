@@ -66,7 +66,7 @@ def smol(*args, check=True, timeout=600, capture=True):
 
 
 AGENT_SECRETS = ["NOTTE_API_KEY", "OPENAI_API_KEY", "VAULT_EMAIL", "VAULT_PASSWORD"]
-AGENT_DEPS = ["langgraph", "langgraph-checkpoint-postgres", "psycopg[binary]", "openai", "notte-sdk", "traceroot", "python-dotenv", "httpx"]
+AGENT_DEPS = ["langgraph", "langgraph-checkpoint-postgres", "psycopg[binary]", "openai", "notte-sdk", "traceroot", "python-dotenv", "httpx", "supabase", "fastapi"]  # supabase: agent.ledger (virtual card) is imported by the loop
 
 
 def run_agent_cancel(name, results):
