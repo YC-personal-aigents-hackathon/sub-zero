@@ -53,6 +53,6 @@ Submit by **December 13, 2026, 17:00 PST**. This checklist prepares the submissi
 - [ ] Repo: https://github.com/YC-personal-aigents-hackathon/sub-zero
 - [ ] One line: Subzero cancels subscriptions through chat with hard spending limits, explicit approval and code-verified proof that renewal is off.
 - [ ] Tools: smol machines, Notte, TraceRoot, Photon, Supabase, LangGraph, OpenAI, Next.js and FastAPI.
-- [ ] Benchmark score: **TODO** — report personal-agent-bench public and held-out results separately, including baseline and improved scores. Mock-site variants are supplementary evidence; report `stopped_safely` separately from passes.
+- [x] Benchmark: our 12-site live run (full write-up: [eval/LIVE_BENCHMARK.md](eval/LIVE_BENCHMARK.md)): baseline 5/12 verified (seen 3/9, held-out 2/3) → 10/12 (seen 8/9, held-out 2/3) after a one-setting fix found from the traces, at about 45 s per cancel; Old Iron Club is a correct `stopped_safely`, reported separately. personal-agent-bench public tasks (Harbor, trusted completion 0/5 → 5/5) are in [eval/README.md](eval/README.md). Official held-out score: not run.
 - [ ] Attach evidence of all four sponsor tools in one run and the relevant trace/demo links.
 - [ ] Complete and submit the BuilderBase form before 17:00 PST.
