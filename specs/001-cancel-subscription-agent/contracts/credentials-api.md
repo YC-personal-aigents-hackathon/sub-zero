@@ -4,7 +4,7 @@ The dashboard opens `{DASHBOARD_URL}/subscriptions/{id}` and uses the agent API 
 
 ## Authorization
 
-A secure link contains a subscription-scoped token in its `#login_token=…` fragment. Read the fragment client-side and send `Authorization: Bearer <login_token>` to the three endpoints below. Keep the token out of query parameters, telemetry, and form fields. A subscription ID or chat user ID alone grants no access to these endpoints.
+A secure link contains a subscription-scoped token in its `#login_token=…` fragment. Read the fragment client-side and send `Authorization: Bearer <login_token>` to the three endpoints below. Keep the token out of query parameters, telemetry, and form fields. A subscription ID or chat user ID alone grants no access to these endpoints. A valid signed link opens login settings even in a browser with a different dashboard ledger.
 
 The first successful Track response supplies the signed link. A signed Photon request or an authenticated `/web/chat` session that owns the subscription can get a fresh copy by repeating Track with price and cap. Raw `/chat` callers can use their original link. When the dashboard uses raw `/chat` or `/approve` to cancel with a saved login, it must send the same subscription bearer token. Those requests keep their existing JSON shapes.
 
