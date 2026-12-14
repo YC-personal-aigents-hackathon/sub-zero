@@ -428,9 +428,10 @@ class Service:
                     raise HTTPException(409, "Choose a specific approval in the dashboard")
                 if pending:
                     return self.approve(pending[0]["id"], decision, body.channel, token=token, trusted_user=trusted_user)
-            parsed = intent.parse_intent(body.text)
+            parsed = _answer_pending_track(self, body.user_id, body.text) or intent.parse_intent(body.text, _model_classifier())
             reply = parsed.clarification or "Please name a tracked subscription."
             if parsed.name == "track":
+                _remember_pending_track(self, body.user_id, parsed)
                 reply = track.track_subscription(
                     self.store, body.user_id, parsed,
                     login_link=lambda s, created: self.login_links.url(
@@ -527,6 +528,53 @@ class ApprovalBody(BaseModel):
 class DealMonitorBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     subscription_id: UUID | None = None
+
+
+_NUMBERS = re.compile(r"^\s*(?:it(?:'s| is| costs)?\s*)?\$?\s*(\d+(?:\.\d+)?)\s*(?:/\s*mo(?:nth)?|per month|a month|monthly)?"
+                      r"(?:[\s,/]*(?:and\s+)?(?:(?:with a )?cap(?:\s*(?:is|of))?)?\s*\$?\s*(\d+(?:\.\d+)?))?\s*(?:/\s*mo(?:nth)?|per month|a month|monthly)?\s*[.!]?\s*$", re.I)
+
+
+def _remember_pending_track(service_obj, user_id, parsed):
+    """After asking for a missing price or cap, remember what we were tracking so a bare number answers it."""
+    pending = service_obj.__dict__.setdefault("_pending_track", {})
+    if parsed.service and (parsed.monthly_price is None or parsed.cap is None):
+        pending[user_id] = (parsed.service, parsed.monthly_price, parsed.cap)
+    else:
+        pending.pop(user_id, None)
+
+
+def _answer_pending_track(service_obj, user_id, text):
+    """A reply like "50" or "50, cap 20" to "What does X cost...?" completes the pending track."""
+    pending = service_obj.__dict__.get("_pending_track", {})
+    if user_id not in pending:
+        return None
+    m = _NUMBERS.match(text or "")
+    if not m:
+        pending.pop(user_id, None)  # the user moved on to something else
+        return None
+    service, price, cap = pending[user_id]
+    first = float(m.group(1)); second = float(m.group(2)) if m.group(2) else None
+    if price is None and cap is None:
+        price, cap = first, second
+    elif price is None:
+        price = first
+    else:
+        cap = first
+    return intent.Intent("track", service=service, monthly_price=price, cap=cap)
+
+
+_classifier = None
+
+
+def _model_classifier():
+    """One shared model classifier for messages the rules do not match (None if it cannot be built)."""
+    global _classifier
+    if _classifier is None:
+        try:
+            _classifier = intent.openai_classifier()
+        except Exception:
+            _classifier = False
+    return _classifier or None
 
 
 def create_app(service=None):
