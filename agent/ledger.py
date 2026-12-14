@@ -1,11 +1,19 @@
 """Supabase access (owner: cliu78). Service-role client: agent process only."""
+from functools import lru_cache
+
 from supabase import Client, create_client
 
 from agent import config
 
 
+@lru_cache(maxsize=4)
+def _client(url: str, key: str) -> Client:
+    return create_client(url, key)
+
+
 def client() -> Client:
-    return create_client(config.get("SUPABASE_URL"), config.get("SUPABASE_SERVICE_ROLE_KEY"))
+    """One shared client per (url, key): building a new one per query cost a fresh connection every time."""
+    return _client(config.get("SUPABASE_URL"), config.get("SUPABASE_SERVICE_ROLE_KEY"))
 
 
 def log_event(request_id: str, kind: str, payload: dict) -> None:
