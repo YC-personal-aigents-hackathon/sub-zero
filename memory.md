@@ -456,6 +456,15 @@ Files: `agent/loop.py`, `tests/unit/test_virtual_card.py`.
 - Added timing logs (`subzero.loop`: "model call Xs", "observe Xs") so the real bottleneck shows in the uvicorn terminal. If runs are still slow, send me those lines.
 - Edits in Shyam's agent/loop.py and agent/api.py.
 
+### 2026-12-13 | shyam-1905 | Dashboard UX redesign | DONE
+What: Rebuilt the web dashboard around the subscription ledger, dedicated subscription details, grouped activity, and a persistent chat dock with inline approvals, verified receipts, and a live browser drawer. Added subscription login indicators and a credentials form that handles older agent deployments.
+Files: `dashboard/app/`, `dashboard/components/`, `dashboard/lib/`.
+Tests: Dashboard lint and production build passed. Chromium checks at 1440px and 360px covered navigation, activity filters, approval and refusal, live-to-receipt transitions, and the mock credentials flow. The port 3007 dashboard read the live port 8010 ledger and sent Status through a browser test CORS relay. Approval, browser sessions, and credential writes were exercised with fixtures.
+
+
+### 2026-12-13 | shyam-1905 | #66 secure login handoff | DONE
+What: The dashboard reads the subscription-scoped login token from the URL fragment, keeps the verified grant in tab-scoped session storage, and sends it as a Bearer token only to credential, chat and approval endpoints. Secure links stay out of stored chat history.
+Files: `dashboard/lib/api.ts`, `dashboard/lib/pending.ts`, `dashboard/components/ChatPanel.tsx`, `dashboard/components/ApprovalCard.tsx`, `dashboard/components/SubscriptionLogin.tsx`.
 ### 2026-12-13 | shyam-1905 | Subscription credentials | DONE
 What: The agent API manages per-subscription logins in Notte. Supabase stores only login metadata and the vault reference for this feature. Subscription-scoped signed links authorize the credentials API. The browser resolves login placeholders only at the saved origin and keeps the environment fallback for demo accounts. The chat guard intercepts labelled passwords before intent parsing. Tracking asks for any missing price or cap.
 Files: `agent/api.py`, `agent/vault.py`, `agent/credential_access.py`, `agent/browser.py`, `supabase/migrations/0003_subscription_credentials.sql`, and `contracts/credentials-api.md`.

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import type { Approval, ChatReply } from "./types";
 
-export type Message = { role: "agent" | "user"; text: string };
+export type Message = { role: "agent" | "user"; text: string; requestId?: string; secureLink?: string };
 type RequestContext = { subscription_id: string; subscriptions: { user_ref: string } | null };
 export type PendingApproval = Approval & { cancel_requests?: RequestContext | null };
 type Refusal = { requestId: string | null; text: string; service?: string; context?: RequestContext | null };
@@ -41,8 +41,8 @@ export function subscribeMessages(listener: (message: Message) => void) {
   return () => { messageListeners.delete(listener); };
 }
 
-export function publishMessage(role: Message["role"], text: string) {
-  messageListeners.forEach((listener) => listener({ role, text }));
+export function publishMessage(role: Message["role"], text: string, requestId?: string, secureLink?: string) {
+  messageListeners.forEach((listener) => listener({ role, text, requestId, secureLink }));
 }
 
 export function isOverCap(text: string) {
@@ -54,12 +54,15 @@ export function approvalSummary(approval?: Approval) {
   const [, service, action] = summary.match(/^Cancel (.+?)\?\s*([\s\S]*)$/i) ?? [];
   // Production summaries can include a browser instruction such as "Click B2."
   const detail = action ?? summary;
-  return { service, detail: /^(?:click|tap|press|select)\b/i.test(detail) ? "" : detail };
+  const offerService = summary.match(/^(.+?) offers \$/i)?.[1];
+  return { service: service ?? offerService, detail: /^(?:click|tap|press|select)\b/i.test(detail) ? "" : detail };
 }
 
 export function publishReply(reply: ChatReply, clearedRefusal?: Refusal) {
   const approval = reply.pending_approval;
   const requestId = approval?.request_id ?? reply.request_id;
+  const secureLink = reply.reply.match(/https?:\/\/[^\s]+\/subscriptions\/[A-Za-z0-9_-]+#login_token=[A-Za-z0-9_-]+/)?.[0];
+  const agentText = secureLink ? reply.reply.replace(secureLink, "").trimEnd() : reply.reply;
   const context = state.approvals.find((row) => row.request_id === requestId)?.cancel_requests;
   if (requestId) {
     const approvals = state.approvals.filter((row) => row.request_id !== requestId);
@@ -78,12 +81,12 @@ export function publishReply(reply: ChatReply, clearedRefusal?: Refusal) {
     setPending({ refusal: null });
   }
   if (approval && reply.reply === approval.summary && !isOverCap(`${approval.scope} ${approval.summary}`)) {
-    const { service, detail } = approvalSummary(approval);
+    const { service } = approvalSummary(approval);
     const prompt = approval.scope.startsWith("offer:")
       ? `I found an offer${service ? ` from ${service}` : ""}.`
       : `I’m ready to cancel ${service ?? "this subscription"}.`;
-    publishMessage("agent", [prompt, detail, "Review the approval below."].filter(Boolean).join(" "));
+    publishMessage("agent", prompt, requestId ?? undefined);
   } else {
-    publishMessage("agent", reply.reply);
+    publishMessage("agent", agentText, requestId ?? undefined, secureLink);
   }
 }

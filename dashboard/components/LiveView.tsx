@@ -1,79 +1,59 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { httpsUrl, mergeRecentEvents, stepLabel, textField } from "@/lib/format";
-import { supabase } from "@/lib/supabase";
-import type { EventRow } from "@/lib/types";
+import { useEffect, useRef, useState } from "react";
+import { currentStep, type ActivityRun } from "@/lib/activity";
+import { Icon } from "./Icons";
+import { RunLinks } from "./Replays";
+import Timeline from "./Timeline";
 
-const LIVE_TYPES = ["viewer_url", "step", "done"];
-const RECENT_LIMIT = 150;
+function Viewer({ src }: { src: string }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <div className="viewer" data-loaded={loaded}>
+      {!loaded && <p role="status">Connecting to the live browser…</p>}
+      <iframe src={src} title="Live view of the agent’s browser" referrerPolicy="no-referrer" onLoad={() => setLoaded(true)} />
+    </div>
+  );
+}
 
-export default function LiveView() {
-  const [events, setEvents] = useState<EventRow[]>([]);
+export default function LiveView({ run, onClose }: { run: ActivityRun; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const active = run.request.state === "running" || run.request.state === "verifying";
+  const src = active ? run.viewer : undefined;
 
   useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadRecentEvents() {
-      const { data } = await supabase
-        .from("events")
-        .select("id,request_id,type,payload,created_at")
-        .in("type", LIVE_TYPES)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(RECENT_LIMIT)
-        .abortSignal(controller.signal);
-
-      if (!controller.signal.aborted && data) {
-        setEvents((previous) => mergeRecentEvents(previous, data, RECENT_LIMIT));
-      }
-    }
-
-    const channel = supabase
-      .channel("dashboard-live-browser")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "events" }, ({ new: event }) => {
-        if (LIVE_TYPES.includes(event.type)) {
-          setEvents((previous) => mergeRecentEvents(previous, [event as EventRow], RECENT_LIMIT));
-        }
-      })
-      .subscribe((connection) => {
-        if (connection === "SUBSCRIBED" && !controller.signal.aborted) void loadRecentEvents();
-      });
-
-    return () => {
-      controller.abort();
-      void supabase.removeChannel(channel);
-    };
+    dialog.current?.showModal();
   }, []);
 
-  const viewer = events.find((event) => event.type === "viewer_url" && event.request_id);
-  if (!viewer || events.some((event) => event.type === "done" && event.request_id === viewer.request_id)) {
-    return null;
-  }
-
-  const src = httpsUrl(textField(viewer.payload, "url"));
-  if (!src) return null;
-
-  const step = events.find((event) => event.type === "step" && event.request_id === viewer.request_id);
-  const caption = step ? stepLabel(step.payload) : "Browser opened.";
-
   return (
-    <section aria-labelledby="live-browser-heading">
-      <header className="section-heading section-heading-row">
+    <dialog ref={dialog} className="live-drawer" aria-labelledby="live-title" onClose={onClose}>
+      <div className="drawer-header">
         <div>
-          <p className="eyebrow">Live browser</p>
-          <h2 id="live-browser-heading" aria-live="polite">{caption}</h2>
+          <h2 id="live-title">{run.request.state === "done" ? "Run finished" : "Live session"}</h2>
+          <p>Cancel {run.subscription.service}</p>
         </div>
-        <span className="live-label">Live</span>
-      </header>
-      <figure className="browser-frame">
-        <iframe
-          key={viewer.id}
-          src={src}
-          title="Live view of the agent's browser"
-          referrerPolicy="no-referrer"
-        />
-      </figure>
-    </section>
+        <button className="icon-button" type="button" aria-label="Close live session" onClick={() => dialog.current?.close()}>
+          <Icon name="close" size={20} />
+        </button>
+      </div>
+      <div className="drawer-content">
+        {src ? <Viewer key={src} src={src} /> : (
+          <div className="viewer">
+            <Icon name="screen" size={26} />
+            <p role="status">
+              {active ? "Waiting for the live browser to connect."
+                : run.request.state === "done" ? "The browser session has ended." : "The browser is paused for approval."}
+            </p>
+          </div>
+        )}
+        <div className="viewer-caption">
+          <p aria-live="polite">{currentStep(run)}</p>
+          {src && <a href={src} target="_blank" rel="noreferrer">Open viewer in a new tab <Icon name="arrow" /></a>}
+          <RunLinks recording={run.request.recording_url} trace={run.request.trace_url} />
+        </div>
+        <h3 className="drawer-steps-heading">Steps so far</h3>
+        <Timeline events={run.events} oldestFirst />
+      </div>
+    </dialog>
   );
 }
