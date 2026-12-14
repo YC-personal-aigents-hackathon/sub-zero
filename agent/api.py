@@ -450,6 +450,13 @@ class Service:
                 body.text, _model_classifier(), [r["service"] for r in self.store.rows("subscriptions", user_ref=body.user_id)])
             reply = parsed.clarification or "Please name a tracked subscription."
             if parsed.name == "track":
+                if parsed.service and (parsed.monthly_price is None or parsed.cap is None):
+                    # Already tracked? Answer from the database instead of asking for details we already hold.
+                    existing = _match_service(self.store.rows("subscriptions", user_ref=body.user_id), parsed.service)
+                    if existing:
+                        row = existing[0]
+                        parsed = replace(parsed, service=row["service"], monthly_price=float(row["monthly_price"]),
+                                         cap=float(row["cap"]))
                 _remember_pending_track(self, body.user_id, parsed)
                 reply = track.track_subscription(
                     self.store, body.user_id, parsed,
