@@ -30,10 +30,10 @@ def run(monkeypatch, client, effort=None):
     return loop.openai_model("m", "p")
 
 
-def test_asks_for_low_effort_by_default(monkeypatch):
+def test_asks_for_medium_effort_by_default(monkeypatch):
     c = FakeClient()
     assert run(monkeypatch, c) == {"instruction": "click B1"}
-    assert c.calls[0]["reasoning_effort"] == "low"
+    assert c.calls[0]["reasoning_effort"] == "medium"
 
 
 def test_retries_without_the_parameter_when_the_model_rejects_it(monkeypatch):

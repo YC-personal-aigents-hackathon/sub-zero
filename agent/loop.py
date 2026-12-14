@@ -120,7 +120,7 @@ def openai_model(model_name: str, prompt: str) -> dict:
     """Lazy production model boundary; callers check the prompt before entering it."""
     from openai import OpenAI
     # One short JSON action per step: reasoning models are slow by default, so ask for little.
-    effort = os.environ.get("MODEL_REASONING_EFFORT", "low")
+    effort = os.environ.get("MODEL_REASONING_EFFORT", "medium")  # "low" got stuck bouncing between two controls (5/12 sites passed)
     extra = {"reasoning_effort": effort} if effort and effort != "off" else {}
     client = OpenAI()
     started = time.monotonic()
