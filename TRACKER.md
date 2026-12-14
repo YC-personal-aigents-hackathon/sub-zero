@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-14 00:33 UTC · main at `f2b3d6c Do not present scripted Harbor adapter results as an agent benchmark score (#73)`_
+_Updated 2026-12-14 00:44 UTC · main at `23239be Keep the scripted Harbor adapters in our repo (not an agent) + patch for upstream PR #5 (#74)`_
 
 **Overall: 54/69 tasks done (78%)**
 
@@ -19,6 +19,7 @@ _Updated 2026-12-14 00:33 UTC · main at `f2b3d6c Do not present scripted Harbor
 
 ## Recently merged
 
+- [#74](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/74) Keep the scripted Harbor adapters in our repo (not an agent) + patch for upstream PR #5 (`shyam-1905`)
 - [#73](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/73) Docs: scripted Harbor results are not an agent score (`shyam-1905`)
 - [#72](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/72) Add read-only subscription deal monitor (`shyam-1905`)
 - [#70](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/70) Live benchmark: 12 mock sites, baseline vs improved, README score (`shyam-1905`)
@@ -28,7 +29,6 @@ _Updated 2026-12-14 00:33 UTC · main at `f2b3d6c Do not present scripted Harbor
 - [#64](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/64) Save replay links for completed cancellation runs (`shyam-1905`)
 - [#63](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/63) Charge the virtual card before paid browser actions (`shyam-1905`)
 - [#62](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/62) Render: redeploy mock sites only when mocksites/ changes (`shyam-1905`)
-- [#61](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/61) Speed: low reasoning effort, per-user locks, timing logs (`rcvgonzales`)
 
 ## Next up (not started)
 
