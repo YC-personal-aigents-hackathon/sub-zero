@@ -181,7 +181,13 @@ def parse_intent(text: str, classifier: Optional[LLMClassifier] = None) -> Inten
         return hit
     if classifier is not None:
         try:
-            return _from_dict(classifier(text))
+            got = _from_dict(classifier(text))
+            if got.name != "unknown":
+                return got
         except Exception:  # model down, bad JSON, etc: fall through to clarify
             pass
+    if re.search(r"\b(?:add|new|track|monitor|watch)\b.*\bsubscriptions?\b|\bsubscriptions?\b.*\b(?:add|new|track|monitor)\b", text, re.I):
+        return Intent("unknown", clarification=(
+            "Sure. Which service is it, what does it cost per month, and what spending cap do you want? "
+            "For example: Track Netflix, $15/mo, my cap is $10."))
     return Intent("unknown", clarification=CLARIFY)
