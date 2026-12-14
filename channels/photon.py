@@ -331,7 +331,11 @@ def handle_inbound(
         except Exception:
             pass  # the real reply still follows
     try:
-        reply = chat_fn(CHANNEL, inbound.user_id, inbound.text).get("reply") or ""
+        body = chat_fn(CHANNEL, inbound.user_id, inbound.text)
+        reply = body.get("reply") or ""
+        shot = (body.get("pending_approval") or {}).get("screenshot_ref")
+        if reply and shot:
+            reply = format_outbound(reply, shot)  # approval screenshot goes out as a link
     except Exception:
         reply = "Sorry, I hit an error and could not process that. Please try again."
     if reply:

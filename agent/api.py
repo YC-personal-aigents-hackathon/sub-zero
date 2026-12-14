@@ -1,19 +1,25 @@
 """Shared HTTP API. Configure a dependency factory and PostgresSaver for cancellation."""
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
 import os
+import secrets
+import time
+import re
+from pathlib import Path
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import datetime, timezone
-from threading import RLock
+from threading import RLock, Thread
 from typing import Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -51,8 +57,41 @@ class Service:
         self.checkpointer = checkpointer
         self.playbooks = playbooks  # agent.playbook Store (US6): None = never replay or save
         self.graphs = {}
-        self.lock = RLock()          # guards the table of per-user locks only
+        self._recording_sources = {}
+        self.lock = RLock()
         self._user_locks = {}
+        self.shots_dir = Path(os.getenv("SCREENSHOT_DIR", ".screenshots"))
+        self.shots = {}  # request id -> screenshot file name (never a URL: the table is readable by anon)
+        self.shot_secret = os.getenv("SCREENSHOT_SECRET") or secrets.token_hex(32)  # per process if unset
+
+    def save_screenshot(self, request_id, data):
+        """Keep the approval screenshot under an unguessable name; only the name is remembered."""
+        if not data:
+            return None
+        ext = "png" if data[:4] == b"\x89PNG" else "jpg"
+        name = f"{uuid4().hex}.{ext}"
+        self.shots_dir.mkdir(parents=True, exist_ok=True)
+        (self.shots_dir / name).write_bytes(data)
+        self.shots[request_id] = name
+        return name
+
+    def _shot_sig(self, name, exp):
+        return hmac.new(self.shot_secret.encode(), f"{name}|{exp}".encode(), hashlib.sha256).hexdigest()
+
+    def shot_url(self, name):
+        """Short-lived signed link, built per reply and never stored. Needs AGENT_PUBLIC_URL;
+        without it there is no link (a relative URL would be useless on a phone)."""
+        base = os.getenv("AGENT_PUBLIC_URL", "").rstrip("/")
+        if not name or not base:
+            return None
+        exp = int(time.time()) + int(os.getenv("SCREENSHOT_TTL", "900"))
+        return f"{base}/screenshots/{name}?exp={exp}&sig={self._shot_sig(name, exp)}"
+
+    def shot_ok(self, name, exp, sig):
+        try:
+            return int(exp) >= time.time() and hmac.compare_digest(str(sig), self._shot_sig(name, int(exp)))
+        except (TypeError, ValueError):
+            return False
 
     def lock_for(self, user_ref):
         """One lock per user: a slow browser run for one user no longer blocks everyone else."""
@@ -114,6 +153,11 @@ class Service:
             raise HTTPException(503, "Cancellation runtime is not configured")
         deps = self.dependency_factory(subscription, request)
 
+        def browser_factory():
+            browser = deps.browser_factory()
+            self._recording_sources[request_id] = getattr(browser, "recording_url", None)
+            return browser
+
         def event(rid, kind, payload):
             self.store.insert("events", {"request_id": rid, "type": kind, "payload": payload})
 
@@ -137,7 +181,8 @@ class Service:
                 scope = f"offer:{offer_id}"
             if not self.pending(rid):
                 self.store.insert("approvals", {"id": str(uuid4()), "request_id": rid, "scope": scope,
-                    "summary": self.approval_text(subscription, action), "status": "pending", "channel": request["channel"]})
+                    "summary": self.approval_text(subscription, action), "status": "pending", "channel": request["channel"],
+                    "screenshot_ref": self.shots.get(rid)})
             self.store.update("subscriptions", {"status": "cancel-pending"}, id=subscription["id"])
 
         def approved_rows(rid):
@@ -146,10 +191,13 @@ class Service:
             return [r | ({"amount": offers[r["scope"][6:]]["price"]} if r["scope"].startswith("offer:") and r["scope"][6:] in offers else {})
                     for r in rows]
 
-        deps = replace(deps, approved_rows=approved_rows, record=lambda rid, row: self.store.insert("action_log", row), event=event, update=update, prepare_approval=prepare)
-        if getattr(deps, "playbook", None) is None:
-            deps = replace(deps, playbook=self.load_playbook(subscription))
-        graph = loop.build(self.checkpointer, dependencies=deps)
+        graph_deps = replace(deps, browser_factory=browser_factory, approved_rows=approved_rows,
+                             record=lambda rid, row: self.store.insert("action_log", row),
+                             event=event, update=update, prepare_approval=prepare,
+                             save_screenshot=self.save_screenshot)
+        if graph_deps.playbook is None:
+            graph_deps = replace(graph_deps, playbook=self.load_playbook(subscription))
+        graph = loop.build(self.checkpointer, dependencies=graph_deps)
         self.graphs[request_id] = graph
         return graph
 
@@ -211,8 +259,26 @@ class Service:
         service = (subscription or {}).get("service") or "your subscription"
         return messages.final_message(service, result.get("outcome"), reply)
 
+    def _save_recording(self, request_id, recording_url):
+        try:
+            if url := recording_url(wait_s=15):
+                self.store.update("cancel_requests", {"recording_url": url}, id=request_id, state="done")
+        except Exception:
+            # Provider and database exceptions can contain signed URLs.
+            log.warning("Could not save the recording for request %s", request_id)
+
     def response(self, request_id, result):
+        # The graph has closed the latest session by the time it returns a terminal result.
+        if result.get("state") == "done":
+            recording_url = self._recording_sources.pop(request_id, None)
+            if callable(recording_url):
+                try:
+                    Thread(target=self._save_recording, args=(request_id, recording_url), daemon=True).start()
+                except RuntimeError:
+                    log.warning("Could not start recording lookup for request %s", request_id)
         pending = self.pending(request_id)
+        if pending:
+            pending = {**pending, "screenshot_ref": self.shot_url(pending.get("screenshot_ref"))}
         reply = pending["summary"] if pending else result.get("reply", "Cancellation is running.")
         if not pending:
             over = None if result.get("outcome") == "pass" else self.over_cap_reply(request_id)
@@ -356,6 +422,15 @@ def create_app(service=None):
     @app.post("/approve")
     def approve(body: ApprovalBody):
         return app.state.service.approve(body.approval_id, body.decision, body.channel)
+
+    @app.get("/screenshots/{name}")
+    def screenshot(name: str, exp: str = "", sig: str = ""):
+        if not re.fullmatch(r"[0-9a-f]{32}\.(?:png|jpg)", name) or not app.state.service.shot_ok(name, exp, sig):
+            raise HTTPException(404, "Not found")
+        path = app.state.service.shots_dir / name
+        if not path.is_file():
+            raise HTTPException(404, "Not found")
+        return FileResponse(path, media_type="image/png" if name.endswith("png") else "image/jpeg")
 
     @app.get("/ledger")
     def get_ledger(user_id: str | None = None):
