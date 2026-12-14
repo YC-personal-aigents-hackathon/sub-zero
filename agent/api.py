@@ -44,6 +44,10 @@ class SupabaseStore:
             query = query.eq(key, value)
         return query.execute().data
 
+    def rows_in(self, table, column, values):
+        values = list(values)
+        return ledger.client().table(table).select("*").in_(column, values).execute().data if values else []
+
     def insert(self, table, row):
         return ledger.client().table(table).insert(row).execute().data[0]
 
@@ -172,10 +176,23 @@ class Service:
     def subscriptions(self, user_id=None):
         rows = self.store.rows("subscriptions", **({"user_ref": user_id} if user_id else {}))
         result = []
+        if hasattr(self.store, "rows_in"):  # three queries in total, not one per subscription and run
+            requests = self.store.rows_in("cancel_requests", "subscription_id", [s["id"] for s in rows])
+            logs = self.store.rows_in("action_log", "request_id", [r["id"] for r in requests])
+            by_request = {}
+            for row in logs:
+                by_request.setdefault(row["request_id"], []).append(row)
+            request_ids = {}
+            for r in requests:
+                request_ids.setdefault(r["subscription_id"], []).append(r["id"])
         for s in rows:
             history = []
-            for request in self.store.rows("cancel_requests", subscription_id=s["id"]):
-                history.extend(self.store.rows("action_log", request_id=request["id"]))
+            if hasattr(self.store, "rows_in"):
+                for rid in request_ids.get(s["id"], []):
+                    history.extend(by_request.get(rid, []))
+            else:
+                for request in self.store.rows("cancel_requests", subscription_id=s["id"]):
+                    history.extend(self.store.rows("action_log", request_id=request["id"]))
             # /ledger is intentionally public for the demo dashboard. Keep credential metadata
             # behind the signed /subscriptions/{id} endpoint, even when user_id is omitted.
             result.append({k: s[k] for k in ("id", "service", "monthly_price", "cap", "status")}
