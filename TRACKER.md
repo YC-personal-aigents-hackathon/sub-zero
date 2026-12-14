@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-14 00:21 UTC · main at `88bdd01 Add the live 12-site benchmark, raw results and README score (#70)`_
+_Updated 2026-12-14 00:22 UTC · main at `a906d10 Redesign the subscription dashboard and agent chat (#66)`_
 
 **Overall: 53/68 tasks done (77%)**
 
@@ -16,12 +16,12 @@ _Updated 2026-12-14 00:21 UTC · main at `88bdd01 Add the live 12-site benchmark
 
 | PR | Author | State | Title |
 |---|---|---|---|
-| [#66](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/66) | `shyam-1905` | unknown | Redesign the subscription dashboard and agent chat |
 
 ## Recently merged
 
 - [#70](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/70) Live benchmark: 12 mock sites, baseline vs improved, README score (`shyam-1905`)
 - [#68](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/68) Default loop reasoning effort to medium (low broke live cancels) (`shyam-1905`)
+- [#66](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/66) Redesign the subscription dashboard and agent chat (`shyam-1905`)
 - [#65](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/65) Store subscription logins in the Notte vault (`shyam-1905`)
 - [#64](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/64) Save replay links for completed cancellation runs (`shyam-1905`)
 - [#63](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/63) Charge the virtual card before paid browser actions (`shyam-1905`)
@@ -29,7 +29,6 @@ _Updated 2026-12-14 00:21 UTC · main at `88bdd01 Add the live 12-site benchmark
 - [#61](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/61) Speed: low reasoning effort, per-user locks, timing logs (`rcvgonzales`)
 - [#60](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/60) Deals intent: chat can search the web for deals (Groupon, ClassPass, promos) (`shyam-1905`)
 - [#59](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/59) Phone feedback: Track by name only, instant ack, longer timeout (`rcvgonzales`)
-- [#58](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/58) Load and save verified playbooks in the production API (fixes #53) (`sumanthvelagala`)
 
 ## Next up (not started)
 
