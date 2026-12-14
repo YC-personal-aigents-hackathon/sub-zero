@@ -44,6 +44,13 @@ _seen: set[str] = set()
 _pending: dict[str, tuple[str, str]] = {}
 
 
+def _user_for(handle: str) -> str:
+    """Demo link: with PHOTON_DEMO_USER set (e.g. "demo-user"), every paired phone acts as that user, so a
+    phone chat and the dashboard share subscriptions. Replies still route back to the phone because the
+    route is learned under this id. Unset (default): the sender's handle is the user id, as before."""
+    return os.environ.get("PHOTON_DEMO_USER", "").strip() or handle
+
+
 def parse_inbound(message: dict) -> Optional[Inbound]:
     """Return an Inbound for a plain human text message, else None."""
     try:
@@ -58,7 +65,7 @@ def parse_inbound(message: dict) -> Optional[Inbound]:
             return None
         return Inbound(
             message_id=message["id"],
-            user_id=message["sentBy"]["handle"],
+            user_id=_user_for(message["sentBy"]["handle"]),
             text=content["text"],
             space_id=message["space"]["id"],
             sender_id=message["receivedBy"]["id"],
