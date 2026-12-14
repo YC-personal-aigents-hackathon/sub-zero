@@ -448,6 +448,12 @@ class Service:
                     return self.approve(pending[0]["id"], decision, body.channel, token=token, trusted_user=trusted_user)
             parsed = _answer_pending_track(self, body.user_id, body.text) or intent.parse_intent(
                 body.text, _model_classifier(), [r["service"] for r in self.store.rows("subscriptions", user_ref=body.user_id)])
+            if parsed.name == "unknown":
+                # A bare tracked service name ("core circuit") means "show me that one".
+                rows_ = self.store.rows("subscriptions", user_ref=body.user_id)
+                one_ = _match_service(rows_, body.text.strip(" .!?")) if 0 < len(body.text.split()) <= 4 else []
+                if one_:
+                    parsed = intent.Intent("status", service=one_[0]["service"])
             reply = parsed.clarification or "Please name a tracked subscription."
             if parsed.name == "track":
                 if parsed.service and (parsed.monthly_price is None or parsed.cap is None):
@@ -464,6 +470,13 @@ class Service:
                         s, grant=created or self.login_access(s, token, trusted_user),
                     ),
                 )
+            elif parsed.name == "monitor_all":
+                rows = self.subscriptions(body.user_id)
+                active = [r for r in rows if r["status"] == "active"]
+                reply = (f"I'm already watching all {len(active)} of your active subscriptions. About once a day I look for "
+                         "cheaper deals and message you here if I find one. Your caps stay hard limits.\n" +
+                         self.status_reply(rows, None)) if rows else (
+                         "You don't track any subscriptions yet. Say: Track Netflix, $15/mo, my cap is $10.")
             elif parsed.name == "status":
                 rows = self.subscriptions(body.user_id)
                 if parsed.service:

@@ -225,6 +225,7 @@ export default function ChatPanel() {
     } finally {
       setPending({ progress: null });
       refresh();
+      window.setTimeout(refresh, 1500); // catch writes that land just after the reply (new subscription, caps, events)
     }
   }
 

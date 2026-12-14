@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass
 from typing import Callable, Literal, Optional
 
-IntentName = Literal["track", "cancel", "status", "update_cap", "deals", "unknown"]
+IntentName = Literal["track", "cancel", "status", "update_cap", "deals", "monitor_all", "unknown"]
 
 CLARIFY = (
     "I can track a subscription (\"Track IronGym, $40/mo, my cap is $20\"), "
@@ -191,6 +191,9 @@ def parse_intent(text: str, classifier: Optional[LLMClassifier] = None, known=No
     """Parse one chat message into an Intent. Never raises on model failure."""
     if not text or not text.strip():
         return Intent("unknown", clarification=CLARIFY)
+    if re.match(r"\s*(?:please\s+)?(?:monitor|watch|track|check)\s+(?:all|every|each)(?:\s+of)?(?:\s+my)?\s+(?:subscriptions?|memberships?)\s*[.!]?\s*$"
+                r"|\s*(?:please\s+)?(?:monitor|watch)\s+my\s+(?:subscriptions?|memberships?)\s*[.!]?\s*$", text, re.I):
+        return Intent("monitor_all")
     hit = _rule_parse(text)
     if hit and not (classifier and known and hit.service and hit.name in ("cancel", "status", "deals")
                     and not _resolves(hit.service, known)):
