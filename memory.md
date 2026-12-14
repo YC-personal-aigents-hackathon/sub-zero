@@ -475,6 +475,10 @@ Needs: The dashboard redesign owns the secure form and must intercept password-l
 
 The API checks active subscriptions for cheaper monthly offers and sends new results through the channel router. It claims checks in Supabase, stores a normalized hash, and supports chat opt-out and a rate-limited demo trigger. Applied migration 0004 to hosted Supabase and verified the new columns through SQL and the service-role API.
 
+### 2026-12-13 | shyam-1905 | #79 chat follow-ups | DONE
+What: Routed unmatched chat through the shared intent classifier, added a targeted clarification for incomplete subscription requests, and kept pending Track price/cap questions per user so bare numeric replies can complete them. Explicit cap changes remain rule-parsed only.
+Files: `agent/api.py`, `agent/intent.py`, `tests/unit/test_chat_followups.py`.
+
 ### 2026-12-13 | shyam-1905 | #71 secure login links | FIXED
 What: A signed subscription link opens the login form in a fresh browser, even when its dashboard ledger belongs to another visitor. The signed subscription endpoint loads the details for that page. Activity and approval controls still come from the browser’s own ledger.
 Files: \`dashboard/components/SubscriptionDetail.tsx\`, \`dashboard/components/SubscriptionLogin.tsx\`, \`dashboard/lib/api.ts\`, \`specs/001-cancel-subscription-agent/contracts/credentials-api.md\`.
