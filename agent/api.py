@@ -429,7 +429,8 @@ class Service:
                     raise HTTPException(409, "Choose a specific approval in the dashboard")
                 if pending:
                     return self.approve(pending[0]["id"], decision, body.channel, token=token, trusted_user=trusted_user)
-            parsed = _answer_pending_track(self, body.user_id, body.text) or intent.parse_intent(body.text, _model_classifier())
+            parsed = _answer_pending_track(self, body.user_id, body.text) or intent.parse_intent(
+                body.text, _model_classifier(), [r["service"] for r in self.store.rows("subscriptions", user_ref=body.user_id)])
             reply = parsed.clarification or "Please name a tracked subscription."
             if parsed.name == "track":
                 _remember_pending_track(self, body.user_id, parsed)
