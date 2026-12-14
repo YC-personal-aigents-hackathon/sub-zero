@@ -455,3 +455,9 @@ Files: `agent/loop.py`, `tests/unit/test_virtual_card.py`.
 - Could not measure live (no keys here); fixed the two causes visible in code. (1) `openai_model` sent no reasoning setting, so reasoning models think at their slow default on every step; now `reasoning_effort` = `MODEL_REASONING_EFFORT` (default low; `off` disables; retried without it if the model rejects it). (2) `Service` held one global lock for a whole browser run, so every other request (dashboard chat, other users, YES) waited; now one lock per user.
 - Added timing logs (`subzero.loop`: "model call Xs", "observe Xs") so the real bottleneck shows in the uvicorn terminal. If runs are still slow, send me those lines.
 - Edits in Shyam's agent/loop.py and agent/api.py.
+
+### 2026-12-13 | shyam-1905 | Subscription credentials | DONE
+What: The agent API manages per-subscription logins in Notte. Supabase stores only login metadata and the vault reference for this feature. Subscription-scoped signed links authorize the credentials API. The browser resolves login placeholders only at the saved origin and keeps the environment fallback for demo accounts. The chat guard intercepts labelled passwords before intent parsing. Tracking asks for any missing price or cap.
+Files: `agent/api.py`, `agent/vault.py`, `agent/credential_access.py`, `agent/browser.py`, `supabase/migrations/0003_subscription_credentials.sql`, and `contracts/credentials-api.md`.
+Verified: Offline API, chat, browser, and approval tests. The live check created a temporary subscription via chat, put and replaced a throwaway login, confirmed it directly in Notte, and deleted the vault and row.
+Needs: The dashboard redesign owns the secure form and must intercept password-labelled chat before recording the transcript. Apply migration 0003's column grants to the hosted project. The four nullable columns were already present.

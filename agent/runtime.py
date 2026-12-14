@@ -21,7 +21,10 @@ from agent.channels_setup import mount_channels  # noqa: E402
 
 def dependency_factory(subscription, request):
     adapter = base.get(subscription["adapter"])
-    parts = adapter.loop_parts(run_id=request["id"], backend=os.getenv("BROWSER_BACKEND", "cloud"))
+    parts = adapter.loop_parts(
+        run_id=request["id"], backend=os.getenv("BROWSER_BACKEND", "cloud"), require_login=True,
+        vault_id=subscription.get("vault_id"), vault_site_url=subscription.get("site_url"),
+    )
     noop = lambda *a, **k: None  # api.Service replaces record/event/update/prepare_approval with ledger writers
     return loop.Dependencies(**parts, model=loop.openai_model, record=noop, event=noop, update=noop,
                              prepare_approval=noop)

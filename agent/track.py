@@ -48,36 +48,33 @@ def _money(x: float) -> str:
     return f"${x:,.2f}"
 
 
-def track_subscription(store, user_id: str, parsed: Intent) -> str:
+def track_subscription(store, user_id: str, parsed: Intent, *, login_link=None) -> str:
     if not parsed.service:
         return 'Which service should I track? For example: "Track IronGym, $40/mo, my cap is $20".'
-    site = _site_for(parsed.service)
+    if parsed.monthly_price is None and parsed.cap is None:
+        return f"What does {parsed.service} cost per month, and what's your spending cap?"
+    if parsed.monthly_price is None:
+        return f"What's the monthly price for {parsed.service}?"
+    if parsed.cap is None:
+        return f"What's your spending cap for {parsed.service}?"
     price, cap = parsed.monthly_price, parsed.cap
-    assumed = []
-    if site and price is None:
-        price = site.price             # the plan's listed price; the reply says so
-        assumed.append(f"the listed {_money(price)}/mo price")
-    if site and cap is None:
-        cap = price if price is not None else None   # never pay more than today's price unless told
-        if cap is not None:
-            assumed.append(f"a cap of {_money(cap)}")
-    missing = [name for name, v in (("monthly price", price), ("spending cap", cap)) if v is None]
-    if missing:
-        return (f"To track {parsed.service} I also need its {' and '.join(missing)}. "
-                f'For example: "Track {parsed.service}, $40/mo, my cap is $20".')
     if not (0 < price <= MAX_AMOUNT) or not (0 <= cap <= MAX_AMOUNT):
         return "Those amounts don't look right. Please give a monthly price above $0 and a cap of $0 or more."
+    site = _site_for(parsed.service)
     service = site.name if site else parsed.service
     adapter = site.slug if site else _norm(parsed.service)
     existing = [s for s in store.rows("subscriptions", user_ref=user_id)
                 if s["service"].casefold() == service.casefold() or (site and s.get("adapter") == adapter)]
     if existing:
         s = existing[0]
-        return (f"You already track {s['service']} ({_money(float(s['monthly_price']))}/mo, cap {_money(float(s['cap']))}). "
-                f'To change the cap say "Set my {s["service"]} cap to $X".')
-    store.insert("subscriptions", {
-        "user_ref": user_id, "service": service, "monthly_price": price, "cap": cap,
-        "site_domain": site_domain_for(service), "adapter": adapter, "status": "active",
-    })
-    note = f" I used {' and '.join(assumed)}; say \"Set my {service} cap to $X\" to change the cap." if assumed else ""
-    return f"Tracking {service}: {_money(price)}/mo, spending cap {_money(cap)}.{note} Say \"Cancel {service}\" any time."
+        reply = (f"You already track {s['service']} ({_money(float(s['monthly_price']))}/mo, cap {_money(float(s['cap']))}). "
+                 f'To change the cap say "Set my {s["service"]} cap to $X".')
+    else:
+        s = store.insert("subscriptions", {
+            "user_ref": user_id, "service": service, "monthly_price": price, "cap": cap,
+            "site_domain": site_domain_for(service), "adapter": adapter, "status": "active",
+        })
+        reply = f"Tracking {service}: {_money(price)}/mo, spending cap {_money(cap)}. Say \"Cancel {service}\" any time."
+    if login_link:
+        reply += f" Add your login securely so I can sign in for you: {login_link(s, not existing)}"
+    return reply
