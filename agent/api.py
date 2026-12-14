@@ -1,6 +1,7 @@
 """Shared HTTP API. Configure a dependency factory and PostgresSaver for cancellation."""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import logging
@@ -9,13 +10,13 @@ import secrets
 import time
 import re
 from pathlib import Path
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import replace
 from datetime import datetime, timezone
 from threading import RLock, Thread
 from typing import Literal
 from urllib.parse import urlsplit
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
@@ -25,6 +26,7 @@ from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
 from agent import config, credential_access, deals, intent, ledger, loop, messages, playbook, policy, trace, track, vault
+from agent.deal_monitor import DealMonitor, MANUAL_COOLDOWN, POLL_SECONDS, enabled as deal_monitor_enabled
 
 log = logging.getLogger(__name__)
 
@@ -50,6 +52,9 @@ class SupabaseStore:
             query = query.is_(key, "null") if value is None else query.eq(key, value)
         return query.execute().data
 
+    def claim_manual_deal_run(self):
+        return ledger.client().rpc("claim_manual_deal_run", {}).execute().data is True
+
 
 class Service:
     def __init__(self, store=None, dependency_factory=None, checkpointer=None, playbooks=None, credential_vault=None):
@@ -63,6 +68,7 @@ class Service:
         self._recording_sources = {}
         self.lock = RLock()
         self._user_locks = {}
+        self.deal_monitor = DealMonitor(self.store, self.lock_for)
         self.shots_dir = Path(os.getenv("SCREENSHOT_DIR", ".screenshots"))
         self.shots = {}  # request id -> screenshot file name (never a URL: the table is readable by anon)
         self.shot_secret = os.getenv("SCREENSHOT_SECRET") or secrets.token_hex(32)  # per process if unset
@@ -404,6 +410,13 @@ class Service:
             ))
             return self.chat_reply(f"Please don't send passwords in chat. Add your login securely here: {link}")
         with self.lock_for(body.user_id):
+            command = body.text.casefold().rstrip(".!?")
+            if command in {"stop deal alerts", "start deal alerts"}:
+                alerting = command.startswith("start")
+                changed = self.store.update("subscriptions", {"deals_alerts": alerting}, user_ref=body.user_id)
+                if not changed:
+                    return self.chat_reply("Track a subscription first to change your deal alerts.")
+                return self.chat_reply(f"Deal alerts are {'on' if alerting else 'off'}.")
             decision = intent.parse_decision(body.text)
             if decision:
                 pending = []
@@ -511,12 +524,34 @@ class ApprovalBody(BaseModel):
     channel: Literal["imessage", "web"]
 
 
+class DealMonitorBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    subscription_id: UUID | None = None
+
+
 def create_app(service=None):
+    async def monitor_deals(monitor):
+        while True:
+            await asyncio.sleep(POLL_SECONDS)
+            try:
+                await asyncio.to_thread(monitor.run)
+            except Exception:
+                log.warning("Deal monitor background check failed")
+
     @asynccontextmanager
     async def lifespan(app):
         if os.getenv("TRACEROOT_ENABLED", "true").lower() != "false":
             trace.init()
-        yield
+        task = None
+        if deal_monitor_enabled():
+            task = asyncio.create_task(monitor_deals(app.state.service.deal_monitor))
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
 
     app = FastAPI(title="subzero-agent", lifespan=lifespan)
     app.state.service = service if service is not None else Service()
@@ -535,6 +570,22 @@ def create_app(service=None):
     @app.get("/health")
     def health():
         return {"ok": True, "missing_env": config.missing()}
+
+    @app.post("/monitor/deals/run")
+    async def run_deal_monitor(body: DealMonitorBody | None = None):
+        monitor = app.state.service.deal_monitor
+        if not deal_monitor_enabled():
+            return {"checked": 0, "notified": 0, "skipped": 0}
+        try:
+            allowed = await asyncio.to_thread(monitor.allow_manual)
+        except Exception:
+            log.warning("Deal monitor rate limit unavailable")
+            raise HTTPException(503, "Deal monitor is temporarily unavailable.") from None
+        if not allowed:
+            raise HTTPException(429, "Deal monitor can run manually once every 30 seconds.",
+                                headers={"Retry-After": str(MANUAL_COOLDOWN)})
+        subscription_id = str(body.subscription_id) if body and body.subscription_id else None
+        return await asyncio.to_thread(monitor.run, manual=True, subscription_id=subscription_id)
 
     @app.post("/chat")
     def chat(body: ChatBody, response: Response, authorization: str = Header(default=""),

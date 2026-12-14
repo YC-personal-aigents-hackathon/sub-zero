@@ -172,6 +172,7 @@ description: "Task list for Subzero Subscription Cancellation Agent"
 - [ ] T056 Rehearse the 90-second script; start a fresh Notte session right before presenting (15-minute cap)
 - [x] T060 [P] Add the TraceRoot README badge to `README.md` and prepare the BuilderBase submission (repo link, one line on the agent, tools used, bench score), due by 17:00
 - [x] T057 [P] Fill `.specify/memory/constitution.md` with the five policy rules and the "code, not prompt" principle
+- [x] T069 Add the read-only deal monitor, chat alert preferences, and the rate-limited demo trigger (shyam-1905)
 
 ---
 
@@ -208,7 +209,7 @@ GitHub members of `YC-personal-aigents-hackathon/sub-zero`. Role-to-person mappi
 
 | Owner | Area | Tasks |
 |---|---|---|
-| `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup, Next.js web dashboard and web chat | T001 T002 T003 T011 T012 T018 T019 T020 T021 T024 T025 T027 T028 T039 T053 T057 T059 T060 T044 T045 T046 T047 T048 T062 T066 T067 T068 |
+| `shyam-1905` | Agent core: LangGraph loop, policy, approval, API skeleton, repo setup, Next.js web dashboard and web chat | T001 T002 T003 T011 T012 T018 T019 T020 T021 T024 T025 T027 T028 T039 T053 T057 T059 T060 T044 T045 T046 T047 T048 T062 T066 T067 T068 T069 |
 | `sumanthvelagala` | Browser, mock sites, smol machine, verification, playbooks | T004 T006 T009 T010 T013 T014 T016 T037 T038 T049 T050 T051 T055 T063 T064 T065 |
 | `rcvgonzales` | Photon and web channels, intent parsing, tests | T005 T015 T017 T022 T029 T030 T031 T032 T033 T034 T035 T036 |
 | `cliu78` | Supabase schema, ledger, tracing, eval harness, reviewer | T007 T008 T023 T026 T040 T041 T042 T043 T054 T058 T061 |

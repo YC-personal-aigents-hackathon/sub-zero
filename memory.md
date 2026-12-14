@@ -470,3 +470,7 @@ What: The agent API manages per-subscription logins in Notte. Supabase stores on
 Files: `agent/api.py`, `agent/vault.py`, `agent/credential_access.py`, `agent/browser.py`, `supabase/migrations/0003_subscription_credentials.sql`, and `contracts/credentials-api.md`.
 Verified: Offline API, chat, browser, and approval tests. The live check created a temporary subscription via chat, put and replaced a throwaway login, confirmed it directly in Notte, and deleted the vault and row.
 Needs: The dashboard redesign owns the secure form and must intercept password-labelled chat before recording the transcript. Apply migration 0003's column grants to the hosted project. The four nullable columns were already present.
+
+### 2026-12-13 | shyam-1905 | Deal monitor | DONE
+
+The API checks active subscriptions for cheaper monthly offers and sends new results through the channel router. It claims checks in Supabase, stores a normalized hash, and supports chat opt-out and a rate-limited demo trigger. Applied migration 0004 to hosted Supabase and verified the new columns through SQL and the service-role API.

@@ -47,3 +47,21 @@ Hard-cap variant (site with a $30 retention offer):
 Failure checks: reply nothing (ledger stays `cancel-pending`); send `hello` (a clarifying question, no action); send a message from a number you never paired (no reply, nothing happens).
 
 Record the result of the real run (date, channel, what worked) at the end of `specs/001-cancel-subscription-agent/quickstart.md` under scenario 1.
+
+## Deal alerts
+
+The API checks for cheaper monthly offers on active subscriptions every 24 hours by default.
+It polls every 10 minutes and checks up to five subscriptions per pass, oldest checks first.
+Change those defaults with `DEALS_INTERVAL_HOURS` and `DEALS_MAX_PER_RUN`. Set
+`DEALS_MONITOR=off` to disable scheduled and manual checks. Apply Supabase migration
+`0004_deal_monitor.sql` before running the feature.
+
+Chat `stop deal alerts` or `start deal alerts` to change the preference for your tracked
+subscriptions. Alerts go through Photon or the session-based web outbox at `GET /web/messages`.
+A deal alert is informational. Switching plans requires the user to arrange the new subscription.
+The monitor records each result before it sends, so a delivery failure can drop that alert.
+
+For the demo, call `POST /monitor/deals/run` with no body or with
+`{"subscription_id":"<uuid>"}`. The response contains `checked`, `notified`, and `skipped`.
+Manual checks still require an hour between searches on any subscription. The endpoint accepts
+one call every 30 seconds across callers and API workers and returns 429 during that window.

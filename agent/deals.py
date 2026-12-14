@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import os
 
+SEARCH_UNAVAILABLE = "I couldn't search for deals right now. Try again in a minute."
+
 SYSTEM = (
     "You find current deals for a subscription. Search the web, include Groupon, ClassPass, the provider's "
     "own promotions, coupon sites and cheaper alternatives. Reply with at most 5 short lines: "
@@ -29,4 +31,4 @@ def find(question: str, service: str | None = None, price: float | None = None, 
             instructions=SYSTEM, input=prompt)
         return (r.output_text or "").strip() or "I couldn't find any current deals."
     except Exception:  # provider errors can echo request details; never surface them
-        return "I couldn't search for deals right now. Try again in a minute."
+        return SEARCH_UNAVAILABLE
