@@ -77,7 +77,7 @@ export default function ApprovalCard({
     setError("");
     setPending({ progress: decision === "approved" ? "Sending your approval and checking the site." : "Sending your decision." });
     try {
-      const reply = await decide(approval.id, decision);
+      const reply = await decide(approval.id, decision, context?.subscription_id);
       publishReply({ ...reply, request_id: reply.request_id ?? approval.request_id });
     } catch (failure) {
       if (failure instanceof Error && /already decided|not awaiting approval/i.test(failure.message)) {
@@ -109,7 +109,7 @@ export default function ApprovalCard({
     setPending({ progress: "Updating your spending cap." });
     publishMessage("user", text);
     try {
-      publishReply(await sendCapChange(text, context?.subscriptions?.user_ref), approval ? undefined : refusal ?? undefined);
+      publishReply(await sendCapChange(text, context?.subscriptions?.user_ref ?? userId(), context?.subscription_id), approval ? undefined : refusal ?? undefined);
     } catch {
       setError("Couldn't set your cap. Check your connection and try again.");
     } finally {

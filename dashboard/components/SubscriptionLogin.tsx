@@ -15,7 +15,7 @@ export default function SubscriptionLogin({
 }) {
   const { id } = subscription;
   const [details, setDetails] = useState<SubscriptionDetails>();
-  const [loadError, setLoadError] = useState<"unavailable" | "retry">();
+  const [loadError, setLoadError] = useState<"unavailable" | "retry" | "secure">();
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState(false);
   const [site, setSite] = useState("");
@@ -33,7 +33,8 @@ export default function SubscriptionLogin({
       setLoadError(undefined);
     }, (error) => {
       if (!active) return;
-      setLoadError(error instanceof AgentApiError && error.status === 404 ? "unavailable" : "retry");
+      setLoadError(error instanceof AgentApiError && error.status === 404 ? "unavailable" :
+        error instanceof AgentApiError && error.status === 403 ? "secure" : "retry");
     });
     return () => { active = false; };
   }, [id, revision]);
@@ -119,7 +120,9 @@ export default function SubscriptionLogin({
         </dl>
         {loadError && !details && (
           <div className="login-actions">
-            <p role="status">{loadError === "unavailable" ? "Login setup is unavailable on this server." : "Couldn’t load login settings."}</p>
+            <p role="status">{loadError === "unavailable" ? "Login setup is unavailable on this server." :
+              loadError === "secure" ? "Open the secure subscription link from chat to manage this login." :
+                "Couldn’t load login settings."}</p>
             <button className="button-secondary" type="button" onClick={() => setRevision((current) => current + 1)}>Try again</button>
           </div>
         )}

@@ -37,7 +37,9 @@ function loadMessages(): Message[] {
     const stored: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]");
     if (Array.isArray(stored)) {
       return stored.filter((message): message is Message =>
-        message && (message.role === "agent" || message.role === "user") && typeof message.text === "string");
+        message && (message.role === "agent" || message.role === "user") && typeof message.text === "string")
+        .map((message) => ({ ...message, secureLink: undefined,
+          text: message.text.replace(/https?:\/\/[^\s]+\/subscriptions\/[A-Za-z0-9_-]+#login_token=[A-Za-z0-9_-]+/g, "secure login link") }));
     }
   } catch {
     // Chat also works when browser storage is unavailable.
@@ -45,7 +47,7 @@ function loadMessages(): Message[] {
   return [];
 }
 
-function AgentMessage({ text }: { text: string }) {
+function AgentMessage({ text, secureLink }: { text: string; secureLink?: string }) {
   const links = /\[([^\]\n]+)\]\((\/subscriptions\/[A-Za-z0-9_-]+)\)|(\/subscriptions\/[A-Za-z0-9_-]+)/g;
   const parts = [];
   let start = 0;
@@ -58,6 +60,7 @@ function AgentMessage({ text }: { text: string }) {
     start = index + link[0].length;
   }
   parts.push(text.slice(start));
+  if (secureLink) parts.push(" ", <a href={secureLink} key="secure-login-link">Open secure login form</a>);
   return parts;
 }
 
@@ -136,7 +139,7 @@ export default function ChatPanel() {
       setMessages(history);
       if (message.requestId) readRequest(message.requestId);
       try {
-        sessionStorage.setItem(storageKey, JSON.stringify(history));
+        sessionStorage.setItem(storageKey, JSON.stringify(history.map(({ role, text, requestId }) => ({ role, text, requestId }))));
       } catch {
         // Keep the conversation available in memory.
       }
@@ -296,7 +299,7 @@ export default function ChatPanel() {
             <div className="chat-turn" key={index}>
               <div className="chat-message" data-role={message.role}>
                 <span>{message.role === "user" ? "You" : "Subzero"}</span>
-                <p>{message.role === "agent" ? <AgentMessage text={message.text} /> : message.text}</p>
+                <p>{message.role === "agent" ? <AgentMessage text={message.text} secureLink={message.secureLink} /> : message.text}</p>
               </div>
               {message.requestId && lastMessageByRun.get(message.requestId) === index && renderRun(message.requestId)}
             </div>

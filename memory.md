@@ -437,3 +437,8 @@ Needs: on the hosted agent set `PLAYBOOK_STORE=supabase` so playbooks survive re
 What: Rebuilt the web dashboard around the subscription ledger, dedicated subscription details, grouped activity, and a persistent chat dock with inline approvals, verified receipts, and a live browser drawer. Added subscription login indicators and a credentials form that handles older agent deployments.
 Files: `dashboard/app/`, `dashboard/components/`, `dashboard/lib/`.
 Tests: Dashboard lint and production build passed. Chromium checks at 1440px and 360px covered navigation, activity filters, approval and refusal, live-to-receipt transitions, and the mock credentials flow. The port 3007 dashboard read the live port 8010 ledger and sent Status through a browser test CORS relay. Approval, browser sessions, and credential writes were exercised with fixtures.
+
+
+### 2026-12-13 | shyam-1905 | #66 secure login handoff | DONE
+What: The dashboard reads the subscription-scoped login token from the URL fragment, sends it as a Bearer token only to credential, chat and approval endpoints, and renders the secure link separately from stored chat history.
+Files: `dashboard/lib/api.ts`, `dashboard/lib/pending.ts`, `dashboard/components/ChatPanel.tsx`, `dashboard/components/ApprovalCard.tsx`, `dashboard/components/SubscriptionLogin.tsx`.
