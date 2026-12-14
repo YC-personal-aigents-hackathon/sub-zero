@@ -110,6 +110,23 @@ def test_cap_change_only_on_explicit_command(tmp_path):
     assert store.rows("events")[0]["payload"]["action"] == "update_cap"
 
 
+def test_deal_search_on_marketplaces_uses_single_tracked_subscription_cap(tmp_path, monkeypatch):
+    from agent import deals
+    seen = {}
+    def fake_find(question, service=None, price=None, cap=None):
+        seen.update(question=question, service=service, price=price, cap=cap)
+        return "Groupon - $17 - groupon.com"
+    monkeypatch.setattr(deals, "find", fake_find)
+    client, store, h = client_for(tmp_path)
+    for question in ("find me cheaper gym alternatives on groupon",
+                     "find me cheaper gym alternatives on ClassPass",
+                     "Any deals for IronGym on ClassPass"):
+        seen.clear()
+        response = chat(client, question)
+        assert response.status_code == 200 and "Groupon - $17" in response.json()["reply"]
+        assert seen == {"question": question, "service": "IronGym", "price": 40, "cap": 20}
+
+
 def test_track_then_status_through_chat(tmp_path):
     client, store, h = client_for(tmp_path)
     real_insert = store.insert

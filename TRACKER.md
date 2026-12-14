@@ -1,6 +1,6 @@
 # Team tracker
 
-_Updated 2026-12-13 23:44 UTC · main at `dd88d01 Track known sites by name only; instant ack for slow requests; longer agent timeout (#59)`_
+_Updated 2026-12-13 23:59 UTC · main at `d617775 fix(agent): charge the virtual card before paid browser actions (#63)`_
 
 **Overall: 53/68 tasks done (77%)**
 
@@ -16,22 +16,22 @@ _Updated 2026-12-13 23:44 UTC · main at `dd88d01 Track known sites by name only
 
 | PR | Author | State | Title |
 |---|---|---|---|
-| [#61](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/61) | `rcvgonzales` | mergeable | Speed: low reasoning effort, per-user locks, timing logs |
-| [#60](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/60) | `shyam-1905` | mergeable | Deals intent: chat can search the web for deals (Groupon, ClassPass, promos) |
-| [#57](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/57) | `rcvgonzales` | conflicting | Approval screenshot: save, serve, link in Photon approval (fixes #44) |
+| [#66](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/66) | `shyam-1905` | unknown | Redesign the subscription dashboard and agent chat |
+| [#65](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/65) | `shyam-1905` | unknown | Store subscription logins in the Notte vault |
+| [#64](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/64) | `shyam-1905` | unknown | Save replay links for completed cancellation runs |
 
 ## Recently merged
 
+- [#63](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/63) Charge the virtual card before paid browser actions (`shyam-1905`)
+- [#62](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/62) Render: redeploy mock sites only when mocksites/ changes (`shyam-1905`)
+- [#61](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/61) Speed: low reasoning effort, per-user locks, timing logs (`rcvgonzales`)
+- [#60](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/60) Deals intent: chat can search the web for deals (Groupon, ClassPass, promos) (`shyam-1905`)
 - [#59](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/59) Phone feedback: Track by name only, instant ack, longer timeout (`rcvgonzales`)
 - [#58](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/58) Load and save verified playbooks in the production API (fixes #53) (`sumanthvelagala`)
+- [#57](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/57) Approval screenshot: save, serve, link in Photon approval (fixes #44) (`rcvgonzales`)
 - [#56](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/56) Dashboard: each visitor gets their own user id, approvals and ledger (`sumanthvelagala`)
 - [#55](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/55) Status shortcut: accept 'What is my status?' (#54) (`shyam-1905`)
 - [#52](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/52) Cap the loop at 16 steps (#51) (`shyam-1905`)
-- [#50](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/50) Match the dashboard to the Figma design (`shyam-1905`)
-- [#49](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/49) Playbooks: save verified runs, replay them through policy (T049 T050 T051) (`sumanthvelagala`)
-- [#48](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/48) Offers carry the page price and a stable UUID offer id (#39, adapter half) (`sumanthvelagala`)
-- [#46](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/46) Polish the Subzero dashboard shell (T068) (`shyam-1905`)
-- [#42](https://github.com/YC-personal-aigents-hackathon/sub-zero/pull/42) T023 · Preserve one TraceRoot trace across cancellation approvals (`cliu78`)
 
 ## Next up (not started)
 
