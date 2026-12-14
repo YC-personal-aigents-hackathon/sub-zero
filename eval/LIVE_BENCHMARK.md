@@ -40,7 +40,7 @@ personal-agent-bench held-out tasks, which are reported separately.
 
 Status: the reviewer path and the offline v1/v2 eval exist (`python -m eval.run_eval --version v1|v2`), but
 `agent/lessons.md` is empty today, so the measured gain above came from reading the traces and changing one
-setting, not from an automated lesson. Harbor public-task results are in `eval/README.md` (T058).
+setting, not from an automated lesson. The Harbor public-task rows in `eval/README.md` (T058) come from scripted adapters with no model; they are not an agent result (see the caveat there).
 
 ## Reproduce
 

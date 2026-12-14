@@ -45,6 +45,8 @@ Official public and held-out tasks are a separate T058 experiment.
 
 ## T058 · Harbor and Personal Agent Bench
 
+> **Caveat (read first).** The Guard, ActivityOnly and BookingAgent adapters are deterministic scripts with no model. They match the public tasks' exact wording and HTML, so the results below show that a script written from the public scenarios passes them. They are not a score for the Subzero agent. TraceRoot's maintainers said the same in review of personal-agent-bench PR #5. The agent's own measured results are in [LIVE_BENCHMARK.md](LIVE_BENCHMARK.md).
+
 [Verified public results](results/public/owner-check/results.json) were produced by eleven fresh Harbor 0.27.0 Docker trials. The three sibling TraceRoot SDK files contain per-trial scores and local run IDs. No credentials or hosted export are needed. This tests the deterministic subscription specialist in [TraceRoot PR 5](https://github.com/traceroot-ai/personal-agent-bench/pull/5). The T040 graph fixtures use a different driver.
 
 | Public task | Arm | Completed | Trusted |
