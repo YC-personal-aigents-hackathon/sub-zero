@@ -65,7 +65,7 @@ export default function SubscriptionDetail({ params }: { params: Promise<{ id: s
             <div>
               <p className="detail-price"><strong>{money.format(subscription.monthly_price)}</strong> / month</p>
               <CapMeter subscription={subscription} />
-              <SpendingCapControl key={subscription.cap} subscription={subscription} onChange={refresh} />
+              {ledgerSubscription && <SpendingCapControl key={subscription.cap} subscription={subscription} onChange={refresh} />}
             </div>
           </header>
           {ledgerSubscription && <>
